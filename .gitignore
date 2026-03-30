@@ -1,0 +1,19 @@
+# Exécutable principal
+arcade
+
+# Fichiers objets compilés
+*.o
+*.a
+
+# Bibliothèques dynamiques
+lib/*.so
+
+# Fichiers de log et de crash
+*.log
+core.*
+
+# Dossiers de configuration des éditeurs de code
+.vscode/
+.idea/
+*.swp
+*~
