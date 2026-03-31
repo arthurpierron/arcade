@@ -11,6 +11,7 @@
 #include <memory>
 #include "IDisplayModule.hpp"
 #include "DLLoader.hpp"
+#include <vector>
 
 namespace Arcade {
     class Core {
@@ -23,5 +24,15 @@ namespace Arcade {
         void loadDisplayLib(const std::string& path);
         std::unique_ptr<DLLoader<IDisplayModule>> _displayLoader;
         IDisplayModule* _display;
+        void displayMenu();
+
+        std::vector<std::string> _graphicalLibs;
+        std::vector<std::string> _gameLibs;
+        std::string _playerName;
+        size_t _selectedGameIndex = 0;
+
+        std::vector<unsigned char> readBinaryFile(const std::string& filepath);
+        std::vector<unsigned char> _bgImageData;
+
     };
 }
