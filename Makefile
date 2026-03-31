@@ -21,13 +21,13 @@ core:
 games:
 	@echo "Aucun jeu a compiler pour le moment."
 
-graphicals: arcade_sfml.so
+graphicals: arcade_ncurses.so
 
-arcade_sfml.so:
-	$(CXX) $(CXXFLAGS) -shared src/graphicals/sfml/SFMLDisplay.cpp -o $(LIB_DIR)/arcade_sfml.so $(SFML_FLAGS)
+arcade_ncurses.so:
+	$(CXX) $(CXXFLAGS) -shared src/graphicals/Ncurses/NCursesDisplay.cpp -o $(LIB_DIR)/arcade_ncurses.so -lncurses
 
 clean:
-	rm -f src/*.o src/core/*.o src/graphicals/sfml/*.o
+	rm -f src/*.o src/core/*.o src/graphicals/Ncurses/*.o
 
 fclean: clean
 	rm -f $(NAME)

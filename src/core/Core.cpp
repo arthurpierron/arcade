@@ -36,6 +36,9 @@ namespace Arcade {
                     _display->close(); 
                 }
             }
+            if (!_display->isOpen()) {
+                break;
+            }
 
             _display->clear();
             _display->drawText("Hello Arcade !", 0.5f, 0.5f, Colors::Cyan);
