@@ -1,0 +1,27 @@
+/*
+** EPITECH PROJECT, 2025
+** G-OOP-400-LIL-4-1-arcade-14
+** File description:
+** Core.hpp
+*/
+
+#pragma once
+#include <string>
+#include <stdexcept>
+#include <memory>
+#include "IDisplayModule.hpp"
+#include "DLLoader.hpp"
+
+namespace Arcade {
+    class Core {
+    public:
+        Core(const std::string& displayLibPath);
+        ~Core();
+        void run();
+
+    private:
+        void loadDisplayLib(const std::string& path);
+        std::unique_ptr<DLLoader<IDisplayModule>> _displayLoader;
+        IDisplayModule* _display;
+    };
+}

@@ -13,23 +13,21 @@ SFML_FLAGS  = -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio
 NAME        = arcade
 LIB_DIR     = ./lib
 
-all: core games graphicals
+all: core graphicals
 
 core:
-	$(CXX) $(CXXFLAGS) src/main.cpp -o $(NAME) $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) src/main.cpp src/core/Core.cpp -o $(NAME) $(LDFLAGS)
 
-games: arcade_snake.so
-
-arcade_snake.so:
-	$(CXX) $(CXXFLAGS) -shared src/Snake.cpp -o $(LIB_DIR)/arcade_snake.so
+games:
+	@echo "Aucun jeu a compiler pour le moment."
 
 graphicals: arcade_sfml.so
 
 arcade_sfml.so:
-	$(CXX) $(CXXFLAGS) -shared src/SFMLDisplay.cpp -o $(LIB_DIR)/arcade_sfml.so $(SFML_FLAGS)
+	$(CXX) $(CXXFLAGS) -shared src/graphicals/sfml/SFMLDisplay.cpp -o $(LIB_DIR)/arcade_sfml.so $(SFML_FLAGS)
 
 clean:
-	rm -f src/*.o
+	rm -f src/*.o src/core/*.o src/graphicals/sfml/*.o
 
 fclean: clean
 	rm -f $(NAME)
