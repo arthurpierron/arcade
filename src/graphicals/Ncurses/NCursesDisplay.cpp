@@ -53,6 +53,12 @@ bool NCursesDisplay::isOpen() const {
     return _isOpen;
 }
 
+std::string NCursesDisplay::getTextInput() {
+    std::string currentInput = _inputBuffer;
+    _inputBuffer.clear();
+    return currentInput;
+}
+
 std::vector<Key> NCursesDisplay::getKeys() {
     std::vector<Key> keys;
     _mouseEvents.clear();
@@ -63,6 +69,9 @@ std::vector<Key> NCursesDisplay::getKeys() {
         if (ch == KEY_MOUSE) {
             processMouseEvent();
         } else {
+            if (std::isalnum(ch)) {
+                _inputBuffer += static_cast<char>(ch);
+            }
             Key mappedKey = mapNcursesKeyToArcade(ch);
             if (mappedKey != Key::NONE) {
                 keys.push_back(mappedKey);

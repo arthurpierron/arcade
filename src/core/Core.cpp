@@ -7,6 +7,7 @@
 
 #include "Core.hpp"
 #include <iostream>
+#include <algorithm>
 
 namespace Arcade {
 
@@ -15,6 +16,10 @@ namespace Arcade {
     }
 
     Core::~Core() {
+        if (_game && _gameLoader) {
+            _game->close();
+            _gameLoader->destroyInstance(_game, "destroyGame");
+        }
         if (_display && _displayLoader) {
             _display->close();
             _displayLoader->destroyInstance(_display, "destroyDisplay");
@@ -27,22 +32,207 @@ namespace Arcade {
         _display->init("Arcade - Menu Principal");
     }
 
-    void Core::run() {
-        while (_display->isOpen()) {
-            
-            auto keys = _display->getKeys();
-            for (auto key : keys) {
-                if (key == Key::ESCAPE) {
-                    _display->close(); 
+    void Core::findAvailableLibraries() {
+        _graphicalLibs.clear();
+        _gameLibs.clear();
+
+        if (!std::filesystem::exists("./lib")) {
+            return;
+        }
+
+        for (const auto& entry : std::filesystem::directory_iterator("./lib")) {
+            if (entry.path().extension() == ".so") {
+                std::string fullPath = entry.path().string();
+                std::string fileName = entry.path().filename().string();
+
+                void* handle = dlopen(fullPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
+                if (handle) {
+                    if (dlsym(handle, "createDisplay")) {
+                        _graphicalLibs.push_back(fileName);
+                    } else if (dlsym(handle, "createGame")) {
+                        _gameLibs.push_back(fileName);
+                    }
+                    dlclose(handle);
                 }
             }
-            if (!_display->isOpen()) {
-                break;
-            }
+        }
+    }
 
-            _display->clear();
-            _display->drawText("Hello Arcade !", 0.5f, 0.5f, Colors::Cyan);
-            _display->display();
+    std::string Core::cleanLibName(const std::string& name) const {
+        std::string cleanName = name;
+        size_t p = cleanName.find("arcade_");
+        if (p != std::string::npos) cleanName.erase(p, 7);
+        p = cleanName.rfind(".so");
+        if (p != std::string::npos) cleanName.erase(p);
+        for (auto &c : cleanName) c = std::toupper(c);
+        return cleanName;
+    }
+
+    void Core::displayGamesColumn() {
+        float gamesX1 = 0.05f, gamesX2 = 0.30f, gamesCenterX = 0.175f;
+        _display->drawText("GAMES", gamesCenterX, 0.22f, _isSelectingGame ? Colors::Yellow : Colors::Gray, nullptr, 1.5f);
+        
+        float yStart = 0.28f, itemHeight = 0.06f, gap = 0.02f;
+
+        for (size_t i = 0; i < _gameLibs.size(); ++i) {
+            float yPos1 = yStart + i * (itemHeight + gap);
+            float yPos2 = yPos1 + itemHeight;
+            float yCenter = yPos1 + (itemHeight / 2.0f);
+            std::string cleanName = cleanLibName(_gameLibs[i]);
+
+            if (i == _selectedGameIndex) {
+                if (_isSelectingGame) {
+                    _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, Colors::White);
+                    _display->drawText("> " + cleanName, gamesCenterX, yCenter, Colors::Black, nullptr, 1.2f);
+                } else {
+                    _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, {80, 80, 80, 255});
+                    _display->drawText(cleanName, gamesCenterX, yCenter, Colors::Yellow, nullptr, 1.0f);
+                }
+            } else {
+                _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, Colors::DarkGray);
+                _display->drawText(cleanName, gamesCenterX, yCenter, Colors::White, nullptr, 1.0f);
+            }
+        }
+    }
+
+    void Core::displayGraphicsColumn() {
+        float libsX1 = 0.34f, libsX2 = 0.59f, libsCenterX = 0.465f;
+        _display->drawText("GRAPHICS", libsCenterX, 0.22f, !_isSelectingGame ? Colors::Yellow : Colors::Gray, nullptr, 1.5f);
+
+        float yStart = 0.28f, itemHeight = 0.06f, gap = 0.02f;
+
+        for (size_t i = 0; i < _graphicalLibs.size(); ++i) {
+            float yPos1 = yStart + i * (itemHeight + gap);
+            float yPos2 = yPos1 + itemHeight;
+            float yCenter = yPos1 + (itemHeight / 2.0f);
+            std::string cleanName = cleanLibName(_graphicalLibs[i]);
+
+            if (i == _selectedGraphicIndex) {
+                if (!_isSelectingGame) {
+                    _display->drawRect(libsX1, yPos1, libsX2, yPos2, Colors::White);
+                    _display->drawText("> " + cleanName, libsCenterX, yCenter, Colors::Black, nullptr, 1.2f);
+                } else {
+                    _display->drawRect(libsX1, yPos1, libsX2, yPos2, {80, 80, 80, 255});
+                    _display->drawText(cleanName, libsCenterX, yCenter, Colors::Yellow, nullptr, 1.0f);
+                }
+            } else {
+                _display->drawRect(libsX1, yPos1, libsX2, yPos2, Colors::DarkGray);
+                _display->drawText(cleanName, libsCenterX, yCenter, Colors::White, nullptr, 1.0f);
+            }
+        }
+    }
+
+    void Core::displayPreviewColumn() {
+        float rightBoxX1 = 0.63f, rightBoxX2 = 0.95f, rightCenterX = 0.79f;
+        std::string currentGame = _gameLibs.empty() ? "None" : cleanLibName(_gameLibs[_selectedGameIndex]);
+
+        _display->drawText(currentGame, rightCenterX, 0.25f, Colors::Yellow, nullptr, 1.5f);
+        _display->drawRect(rightBoxX1, 0.3f, rightBoxX2, 0.65f, Colors::Black);
+        _display->drawText("[ IMAGE PREVIEW ]", rightCenterX, 0.475f, Colors::Gray);
+        
+        _display->drawRect(rightBoxX1, 0.7f, rightBoxX2, 0.85f, {40, 40, 40, 255});
+        _display->drawText("HIGH SCORE", rightCenterX, 0.74f, Colors::Cyan, nullptr, 1.0f);
+        _display->drawText("999 999", rightCenterX, 0.8f, Colors::White, nullptr, 1.5f);
+    }
+
+    void Core::displayMenu() {
+        _display->drawRect(0.0f, 0.0f, 1.0f, 1.0f, {15, 10, 25, 255});
+        _display->drawText("ARCADE SELECTION", 0.5f, 0.08f, Colors::Cyan, nullptr, 2.0f);
+        _display->drawText("PLAYER: " + _playerName + "_", 0.5f, 0.15f, Colors::White, nullptr, 1.2f);
+
+        displayGamesColumn();
+        displayGraphicsColumn();
+        displayPreviewColumn();
+
+        _display->drawText("LEFT/RIGHT: Switch List | UP/DOWN: Select | ENTER: Play", 0.5f, 0.95f, Colors::Gray);
+    }
+
+    void Core::run() {
+        findAvailableLibraries();
+        
+        _playerName = "";
+        _selectedGameIndex = 0;
+        _selectedGraphicIndex = 0;
+        _isSelectingGame = true; 
+        _isPlaying = false;
+        _lastTime = std::chrono::steady_clock::now();
+
+        while (_display->isOpen()) {
+            auto currentTime = std::chrono::steady_clock::now();
+            float deltaTime = std::chrono::duration<float>(currentTime - _lastTime).count();
+            _lastTime = currentTime;
+
+            auto keys = _display->getKeys();
+
+            if (!_isPlaying) {
+                for (auto key : keys) {
+                    if (key == Key::ESCAPE) {
+                        _display->close(); 
+                    } 
+                    else if (key == Key::BACKSPACE && !_playerName.empty()) {
+                        _playerName.pop_back(); 
+                    }
+                    else if (key == Key::LEFT || key == Key::RIGHT) {
+                        _isSelectingGame = !_isSelectingGame;
+                    }
+                    else if (key == Key::DOWN) {
+                        if (_isSelectingGame && !_gameLibs.empty() && _selectedGameIndex < _gameLibs.size() - 1)
+                            _selectedGameIndex++;
+                        else if (!_isSelectingGame && !_graphicalLibs.empty() && _selectedGraphicIndex < _graphicalLibs.size() - 1)
+                            _selectedGraphicIndex++;
+                    }
+                    else if (key == Key::UP) {
+                        if (_isSelectingGame && _selectedGameIndex > 0)
+                            _selectedGameIndex--;
+                        else if (!_isSelectingGame && _selectedGraphicIndex > 0)
+                            _selectedGraphicIndex--;
+                    }
+                    else if (key == Key::ENTER) {
+                        if (!_gameLibs.empty() && !_graphicalLibs.empty()) {
+                            std::string gamePath = "./lib/" + _gameLibs[_selectedGameIndex];
+                            _gameLoader = std::make_unique<DLLoader<IGameModule>>(gamePath);
+                            _game = _gameLoader->getInstance("createGame");
+                            _game->init();
+                            _isPlaying = true;
+                        }
+                    }
+                }
+
+                if (!_display->isOpen()) break;
+
+                std::string typedText = _display->getTextInput();
+                if (_playerName.length() + typedText.length() <= 12) {
+                    _playerName += typedText;
+                }
+
+                _display->clear();
+                displayMenu();
+                _display->display();
+
+            } else {
+                for (auto key : keys) {
+                    if (key == Key::ESCAPE) {
+                        _game->close();
+                        _gameLoader->destroyInstance(_game, "destroyGame");
+                        _game = nullptr;
+                        _gameLoader.reset();
+                        _isPlaying = false;
+                    }
+                }
+                if (_isPlaying) {
+                    _game->update(deltaTime, keys);
+                    _display->clear();
+                    _game->render(*_display);
+                    _display->display();
+                    if (_game->isGameOver()) {
+                        _game->close();
+                        _gameLoader->destroyInstance(_game, "destroyGame");
+                        _game = nullptr;
+                        _gameLoader.reset();
+                        _isPlaying = false;
+                    }
+                }
+            }
         }
     }
 }

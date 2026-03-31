@@ -23,6 +23,8 @@ public:
     void display() override;
     bool isOpen() const override;
 
+    std::string getTextInput() override;
+
     std::vector<Key> getKeys() override;
 
     std::vector<MouseEvent> getMouseEvents() override;
@@ -51,6 +53,7 @@ private:
     int _lastGridX, _lastGridY;
     float _lastCellW, _lastCellH;
     int _lastGridW, _lastGridH;
+    std::string _inputBuffer;
 
     void processMouseEvent();
     void calculateMouseGridPosition(MouseEvent& me, int mouseX, int mouseY);

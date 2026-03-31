@@ -11,6 +11,10 @@
 #include <memory>
 #include "IDisplayModule.hpp"
 #include "DLLoader.hpp"
+#include <vector>
+#include <filesystem>
+#include <chrono>
+#include "IGameModule.hpp"
 
 namespace Arcade {
     class Core {
@@ -23,5 +27,25 @@ namespace Arcade {
         void loadDisplayLib(const std::string& path);
         std::unique_ptr<DLLoader<IDisplayModule>> _displayLoader;
         IDisplayModule* _display;
+
+        void displayMenu();
+        std::string cleanLibName(const std::string& name) const;
+        void displayGamesColumn();
+        void displayGraphicsColumn();
+        void displayPreviewColumn();
+
+        void findAvailableLibraries();
+
+        std::vector<std::string> _graphicalLibs;
+        std::vector<std::string> _gameLibs;
+        std::string _playerName;
+        size_t _selectedGameIndex = 0;
+        size_t _selectedGraphicIndex = 0;
+        bool _isSelectingGame = true;
+
+        std::unique_ptr<DLLoader<IGameModule>> _gameLoader;
+        IGameModule* _game = nullptr;
+        bool _isPlaying = false;
+        std::chrono::time_point<std::chrono::steady_clock> _lastTime;
     };
 }
