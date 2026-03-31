@@ -127,9 +127,20 @@ Key NCursesDisplay::mapNcursesKeyToArcade(int ch) {
             return Key::ENTER;
         case ' ':
             return Key::SPACE;
-        default:
-            return Key::NONE;
+        case '\t':
+            return Key::TAB;
+        case KEY_BACKSPACE: 
+        case 127:
+            return Key::BACKSPACE;
     }
+    int upperCh = std::toupper(ch);
+    if (upperCh >= 'A' && upperCh <= 'Z') {
+        return static_cast<Key>(static_cast<int>(Key::A) + (upperCh - 'A'));
+    }
+    if (ch >= '0' && ch <= '9') {
+        return static_cast<Key>(static_cast<int>(Key::NUM_0) + (ch - '0'));
+    }
+    return Key::NONE;
 }
 
 std::vector<MouseEvent> NCursesDisplay::getMouseEvents() {return _mouseEvents;}
