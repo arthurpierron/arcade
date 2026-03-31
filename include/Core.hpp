@@ -30,9 +30,5 @@ namespace Arcade {
         std::vector<std::string> _gameLibs;
         std::string _playerName;
         size_t _selectedGameIndex = 0;
-
-        std::vector<unsigned char> readBinaryFile(const std::string& filepath);
-        std::vector<unsigned char> _bgImageData;
-
     };
 }
