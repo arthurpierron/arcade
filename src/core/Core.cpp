@@ -189,11 +189,19 @@ namespace Arcade {
                     }
                     else if (key == Key::ENTER) {
                         if (!_gameLibs.empty() && !_graphicalLibs.empty()) {
+                            std::string graphicPath = "./lib/" + _graphicalLibs[_selectedGraphicIndex];
+                            if (_display) {
+                                _display->close();
+                                _displayLoader->destroyInstance(_display, "destroyDisplay");
+                            }
+                            loadDisplayLib(graphicPath);
                             std::string gamePath = "./lib/" + _gameLibs[_selectedGameIndex];
                             _gameLoader = std::make_unique<DLLoader<IGameModule>>(gamePath);
                             _game = _gameLoader->getInstance("createGame");
                             _game->init();
                             _isPlaying = true;
+                            _lastTime = std::chrono::steady_clock::now(); 
+                            break;
                         }
                     }
                 }
