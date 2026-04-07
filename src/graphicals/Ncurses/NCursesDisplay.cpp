@@ -158,47 +158,64 @@ std::pair<float, float> NCursesDisplay::getMousePosition() const {return _mouseP
 
 bool NCursesDisplay::hasMouseMoved() const {return _mouseMoved;}
 
-void NCursesDisplay::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gridHeight,
-                              float x1, float y1, float x2, float y2,
-                              int focusX, int focusY, const GridStyle& style) {
+void NCursesDisplay::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gridHeight, float x1, float y1, float x2, float y2,
+                               int focusX, int focusY, const GridStyle& style) {
     (void)focusX; (void)focusY; (void)style;
-    
-    int startX = static_cast<int>(x1 * COLS);
-    int startY = static_cast<int>(y1 * LINES);
-    int endX = static_cast<int>(x2 * COLS);
-    int endY = static_cast<int>(y2 * LINES);
-    
-    int drawWidth = endX - startX;
-    int drawHeight = endY - startY;
 
-    _lastGridX = startX;
-    _lastGridY = startY;
-    _lastGridW = gridWidth;
-    _lastGridH = gridHeight;
-    _lastCellW = (gridWidth > 0) ? (static_cast<float>(drawWidth) / gridWidth) : 0;
-    _lastCellH = (gridHeight > 0) ? (static_cast<float>(drawHeight) / gridHeight) : 0;
+    int termW = COLS;
+    int termH = LINES;
+    int areaWidth = static_cast<int>((x2 - x1) * termW);
+    int areaHeight = static_cast<int>((y2 - y1) * termH);
 
-    if (drawWidth > 0 && drawHeight > 0 && gridWidth > 0 && gridHeight > 0) {
-        float cellW = static_cast<float>(drawWidth) / gridWidth;
-        float cellH = static_cast<float>(drawHeight) / gridHeight;
+    if (areaWidth <= 0 || areaHeight <= 0 || gridWidth <= 0 || gridHeight <= 0)
+        return;
+    int charWidth = areaWidth / gridWidth;
+    int charHeight = areaHeight / gridHeight;
+    if (charWidth > charHeight * 2) {
+        charWidth = charHeight * 2;
+    } else {
+        charHeight = charWidth / 2;
+    }
+    if (charWidth < 2)
+        charWidth = 2;
+    if (charHeight < 1)
+        charHeight = 1;
 
-        for (int y = 0; y < gridHeight; ++y) {
-            for (int x = 0; x < gridWidth; ++x) {
-                int index = y * gridWidth + x;
-                if (index < (int)cells.size()) {
-                    char c = cells[index].c;
-                    if (c == '\0') c = ' ';
-                    
-                    int screenX = startX + static_cast<int>(x * cellW);
-                    int screenY = startY + static_cast<int>(y * cellH);
-                    
-                    short pairId = getColorPair(cells[index].fg, cells[index].bg);
-                    attron(COLOR_PAIR(pairId));
-                    
-                    mvaddch(screenY, screenX, c);
-                    
-                    attroff(COLOR_PAIR(pairId));
+    int actualGridW = charWidth * gridWidth;
+    int actualGridH = charHeight * gridHeight;
+    int startX = static_cast<int>(x1 * termW) + (areaWidth - actualGridW) / 2;
+    int startY = static_cast<int>(y1 * termH) + (areaHeight - actualGridH) / 2;
+
+    for (int y = 0; y < gridHeight; ++y) {
+        for (int x = 0; x < gridWidth; ++x) {
+            int index = y * gridWidth + x;
+            
+            if (index < (int)cells.size()) {
+                const Cell& cell = cells[index];
+                char c = cell.c;
+                if (c == '\0')
+                    c = ' ';
+                int screenX = startX + (x * charWidth);
+                int screenY = startY + (y * charHeight);
+                Arcade::Color renderFg = cell.fg;
+                Arcade::Color renderBg = cell.bg;
+                if (c != ' ' && rgbToNCursesColor(cell.bg) == COLOR_BLACK) {
+                    renderBg = cell.fg;
+                    renderFg = Colors::Black;
                 }
+                short pairId = getColorPair(renderFg, renderBg);
+                chtype attr = COLOR_PAIR(pairId);
+                if (cell.highlight)
+                    attr |= A_STANDOUT;
+                attron(attr);
+                for (int sy = 0; sy < charHeight; ++sy) {
+                    for (int sx = 0; sx < charWidth; ++sx) {
+                        char drawChar = (sy == charHeight / 2 && sx == charWidth / 2) ? c : ' ';
+                        mvaddch(screenY + sy, screenX + sx, drawChar);
+                    }
+                }
+
+                attroff(attr);
             }
         }
     }
@@ -257,32 +274,38 @@ bool NCursesDisplay::isSameColor(const Arcade::Color& c1, const Arcade::Color& c
 }
 
 short NCursesDisplay::rgbToNCursesColor(const Arcade::Color& color) const {
-    using namespace Arcade::Colors;
-
-    if (isSameColor(color, Red)   || isSameColor(color, DarkRed))
-        return COLOR_RED;
-    if (isSameColor(color, Green) || isSameColor(color, DarkGreen))
-        return COLOR_GREEN;
-    if (isSameColor(color, Blue)  || isSameColor(color, LightBlue))
-        return COLOR_BLUE;
-    if (isSameColor(color, Yellow)|| isSameColor(color, Orange))
+    if (color.r > 150 && color.g > 50 && color.g < 200 && color.b < 50)
         return COLOR_YELLOW;
-    if (isSameColor(color, Cyan))
-        return COLOR_CYAN;
-    if (isSameColor(color, Magenta))
-        return COLOR_MAGENTA;
-    if (isSameColor(color, White))
-        return COLOR_WHITE;
-    if (isSameColor(color, Black) || isSameColor(color, DarkGray) || isSameColor(color, Gray))
-        return COLOR_BLACK;
+    struct NColor { short id; int r, g, b; };
+    const NColor palette[8] = {
+        { COLOR_BLACK,   0,   0,   0   },
+        { COLOR_RED,     255, 0,   0   },
+        { COLOR_GREEN,   0,   255, 0   },
+        { COLOR_YELLOW,  255, 255, 0   },
+        { COLOR_BLUE,    0,   0,   255 },
+        { COLOR_MAGENTA, 255, 0,   255 },
+        { COLOR_CYAN,    0,   255, 255 },
+        { COLOR_WHITE,   255, 255, 255 }
+    };
 
-    if (color.r > 128 && color.g < 128 && color.b < 128)
-        return COLOR_RED;
-    if (color.r < 128 && color.g > 128 && color.b < 128)
-        return COLOR_GREEN;
-    if (color.r < 128 && color.g < 128 && color.b > 128)
-        return COLOR_BLUE;
-    return COLOR_WHITE;
+    short bestColor = COLOR_BLACK;
+    int minDistance = 9999999; 
+
+    for (int i = 0; i < 8; ++i) {
+        int dr = color.r - palette[i].r;
+        int dg = color.g - palette[i].g;
+        int db = color.b - palette[i].b;
+        
+        int dist = (dr * dr) + (dg * dg) + (db * db);
+
+        if (dist < minDistance) {
+            minDistance = dist;
+            bestColor = palette[i].id;
+        }
+    }
+    if (bestColor == COLOR_BLACK && (color.r > 30 || color.g > 30 || color.b > 30))
+        return COLOR_WHITE;
+    return bestColor;
 }
 
 }
