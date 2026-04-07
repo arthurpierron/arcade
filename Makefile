@@ -27,7 +27,7 @@ arcade_ncurses.so:
 	$(CXX) $(CXXFLAGS) -shared src/graphicals/Ncurses/NCursesDisplay.cpp -o $(LIB_DIR)/arcade_ncurses.so -lncurses
 
 arcade_sdl2.so:
-	$(CXX) $(CXXFLAGS) -shared src/graphicals/SDL2/SDL2Display.cpp -o $(LIB_DIR)/arcade_sdl2.so -lSDL2 -lSDL2_ttf -lSDL2_mixer
+	$(CXX) $(CXXFLAGS) -shared src/graphicals/SDL2/SDL2Display.cpp -o $(LIB_DIR)/arcade_sdl2.so -lSDL2 -lSDL2_ttf -lSDL2_mixer -lSDL2_image
 
 clean:
 	rm -f src/*.o src/core/*.o src/graphicals/Ncurses/*.o

@@ -12,6 +12,8 @@
 #include <SDL2/SDL_mixer.h>
 #include <vector>
 #include <string>
+#include <SDL2/SDL_image.h>
+#include <unordered_map>
 
 namespace Arcade {
 
@@ -53,7 +55,7 @@ public:
     void stopMusic() override;
     void setVolume(int percent) override;
 
-    bool supportsImages() const override {return false;}
+    bool supportsImages() const override {return true;}
     void clearImageCache() override;
 
 private:
@@ -88,6 +90,9 @@ private:
     void handleTextInput(const SDL_Event& event);
     void handleMouseMotion(const SDL_Event& event);
     void handleMouseButtonDown(const SDL_Event& event);
+
+    std::unordered_map<const unsigned char*, SDL_Texture*> _textureCache;
+    SDL_Texture* getTextureFromData(const unsigned char* data, unsigned int size);
 };
 
 }

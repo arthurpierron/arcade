@@ -33,9 +33,13 @@ void SDL2Display::init(const std::string& title) {
     SDL_SetRenderDrawBlendMode(_renderer, SDL_BLENDMODE_BLEND);
     _font = TTF_OpenFont("assets/police.otf", 24);
     if (!_font)
-        std::cerr << "Attention : Impossible de charger assets/font.ttf (" << TTF_GetError() << ")" << std::endl;
+        std::cerr << "impossible de charger la font" << std::endl;
     if (Mix_OpenAudio(44100, MIX_DEFAULT_FORMAT, 2, 2048) < 0)
         std::cerr << "Erreur Mix_OpenAudio : " << Mix_GetError() << std::endl;
+    int imgFlags = IMG_INIT_PNG;
+    if (!(IMG_Init(imgFlags) & imgFlags)) {
+        std::cerr << "Erreur SDL_image : " << IMG_GetError() << std::endl;
+    }
     SDL_StartTextInput();
     _isOpen = true;
 }
@@ -58,6 +62,8 @@ void SDL2Display::close() {
         _soundChunks.clear();
         Mix_CloseAudio();
         TTF_Quit();
+        clearImageCache();
+        IMG_Quit();
         SDL_Quit();
         _isOpen = false;
     }
@@ -203,8 +209,24 @@ void SDL2Display::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gr
                 rect.y = startY + static_cast<int>(y * cellH);
                 rect.w = static_cast<int>(cellW);
                 rect.h = static_cast<int>(cellH);
-                SDL_SetRenderDrawColor(_renderer, cell.bg.r, cell.bg.g, cell.bg.b, cell.bg.a);
-                SDL_RenderFillRect(_renderer, &rect);
+                if (cell.imageData != nullptr && cell.imageSize > 0) {
+                    SDL_SetRenderDrawColor(_renderer, cell.bgImage.r, cell.bgImage.g, cell.bgImage.b, cell.bgImage.a);
+                    SDL_RenderFillRect(_renderer, &rect);
+                    SDL_Texture* texture = getTextureFromData(cell.imageData, cell.imageSize);
+                    
+                    if (texture) {
+                        SDL_RendererFlip flip = cell.imageFlipX ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
+                        SDL_RenderCopyEx(_renderer, texture, nullptr, &rect, cell.imageAngle, nullptr, flip);
+                    }
+                } 
+                else {
+                    SDL_SetRenderDrawColor(_renderer, cell.bg.r, cell.bg.g, cell.bg.b, cell.bg.a);
+                    SDL_RenderFillRect(_renderer, &rect);
+                }
+                if (cell.highlight) {
+                    SDL_SetRenderDrawColor(_renderer, 255, 255, 255, 80);
+                    SDL_RenderFillRect(_renderer, &rect);
+                }
             }
         }
     }
@@ -312,13 +334,6 @@ void SDL2Display::setVolume(int percent) {
     Mix_Volume(-1, volume);
 }
 
-void SDL2Display::clearImageCache() {
-    for (auto chunk : _soundChunks) {
-        Mix_FreeChunk(chunk);
-    }
-    _soundChunks.clear();
-}
-
 std::vector<MouseEvent> SDL2Display::getMouseEvents() {
     return _mouseEvents;
 }
@@ -329,6 +344,33 @@ std::pair<float, float> SDL2Display::getMousePosition() const {
 
 bool SDL2Display::hasMouseMoved() const {
     return _mouseMoved;
+}
+
+SDL_Texture* SDL2Display::getTextureFromData(const unsigned char* data, unsigned int size) {
+    if (_textureCache.find(data) != _textureCache.end()) {
+        return _textureCache[data];
+    }
+    SDL_RWops* rw = SDL_RWFromConstMem(data, size);
+    if (!rw)
+        return nullptr;
+    SDL_Surface* surface = IMG_Load_RW(rw, 1);
+    if (!surface)
+        return nullptr;
+    SDL_Texture* texture = SDL_CreateTextureFromSurface(_renderer, surface);
+    SDL_FreeSurface(surface);
+    _textureCache[data] = texture;
+    return texture;
+}
+
+void SDL2Display::clearImageCache() {
+    for (auto chunk : _soundChunks) {
+        Mix_FreeChunk(chunk);
+    }
+    _soundChunks.clear();
+    for (auto& pair : _textureCache) {
+        SDL_DestroyTexture(pair.second);
+    }
+    _textureCache.clear();
 }
 
 }
