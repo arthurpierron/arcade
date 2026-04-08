@@ -228,6 +228,9 @@ namespace Arcade {
                     }
                 }
                 if (_isPlaying) {
+                    auto mouseEvents = _display->getMouseEvents();
+                    for (const auto& event : mouseEvents)
+                        _game->onMouseEvent(event);
                     _game->update(deltaTime, keys);
                     _display->clear();
                     _game->render(*_display);

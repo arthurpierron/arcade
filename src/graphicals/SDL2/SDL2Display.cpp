@@ -120,6 +120,27 @@ void SDL2Display::handleMouseMotion(const SDL_Event& event) {
     _mousePos.first = static_cast<float>(event.motion.x) / _width;
     _mousePos.second = static_cast<float>(event.motion.y) / _height;
     _mouseMoved = true;
+
+    Arcade::MouseEvent mEvent;
+    mEvent.relativeX = _mousePos.first;
+    mEvent.relativeY = _mousePos.second;
+    mEvent.button = Arcade::Key::NONE;
+    
+    mEvent.gridX = -1;
+    mEvent.gridY = -1;
+    if (_lastGridCols > 0 && _lastGridRows > 0) {
+        float relGridX = mEvent.relativeX - _lastGridStartX;
+        float relGridY = mEvent.relativeY - _lastGridStartY;
+        
+        if (relGridX >= 0 && relGridY >= 0 && 
+            relGridX <= (_lastGridCellW * _lastGridCols) && 
+            relGridY <= (_lastGridCellH * _lastGridRows)) {
+            
+            mEvent.gridX = static_cast<int>(relGridX / _lastGridCellW);
+            mEvent.gridY = static_cast<int>(relGridY / _lastGridCellH);
+        }
+    }
+    _mouseEvents.push_back(mEvent);
 }
 
 void SDL2Display::handleMouseButtonDown(const SDL_Event& event) {
@@ -218,15 +239,35 @@ void SDL2Display::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gr
                         SDL_RendererFlip flip = cell.imageFlipX ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE;
                         SDL_RenderCopyEx(_renderer, texture, nullptr, &rect, cell.imageAngle, nullptr, flip);
                     }
-                } 
-                else {
-                    Arcade::Color renderColor = cell.bg;
-                    if (cell.c != ' ' && cell.c != '\0') {
-                        renderColor = cell.fg;
+} 
+            else {
+                Arcade::Color renderBg = cell.bg;
+                if (cell.c != ' ' && cell.bg.r == 0 && cell.bg.g == 0 && cell.bg.b == 0) {
+                    renderBg = cell.fg;
                 }
 
-                SDL_SetRenderDrawColor(_renderer, renderColor.r, renderColor.g, renderColor.b, renderColor.a);
+                SDL_SetRenderDrawColor(_renderer, renderBg.r, renderBg.g, renderBg.b, renderBg.a);
                 SDL_RenderFillRect(_renderer, &rect);
+                if (cell.c != ' ' && cell.c != '\0') {
+                    char str[2] = {cell.c, '\0'};
+                    bool isSameColor = (renderBg.r == cell.fg.r && renderBg.g == cell.fg.g && renderBg.b == cell.fg.b);
+                    Arcade::Color textCol = isSameColor ? Colors::Black : cell.fg;
+                    SDL_Color sdlColor = {textCol.r, textCol.g, textCol.b, textCol.a};
+                    if (_font) {
+                        SDL_Surface* surface = TTF_RenderText_Solid(_font, str, sdlColor);
+                        if (surface) {
+                            SDL_Texture* texture = SDL_CreateTextureFromSurface(_renderer, surface);
+                            SDL_Rect textRect;
+                            textRect.w = surface->w;
+                            textRect.h = surface->h;
+                            textRect.x = rect.x + (rect.w - textRect.w) / 2;
+                            textRect.y = rect.y + (rect.h - textRect.h) / 2;
+                            SDL_RenderCopy(_renderer, texture, nullptr, &textRect);
+                            SDL_DestroyTexture(texture);
+                            SDL_FreeSurface(surface);
+                        }
+                    }
+                }
             }
                 if (cell.highlight) {
                     SDL_SetRenderDrawColor(_renderer, 255, 255, 255, 80);

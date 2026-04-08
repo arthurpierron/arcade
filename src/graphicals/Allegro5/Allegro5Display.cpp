@@ -153,6 +153,27 @@ void Allegro5Display::handleMouseMotion(const ALLEGRO_EVENT& event) {
     _mousePos.first = static_cast<float>(event.mouse.x) / _width;
     _mousePos.second = static_cast<float>(event.mouse.y) / _height;
     _mouseMoved = true;
+
+    MouseEvent mEvent;
+    mEvent.relativeX = _mousePos.first;
+    mEvent.relativeY = _mousePos.second;
+    mEvent.button = Key::NONE;
+    
+    mEvent.gridX = -1;
+    mEvent.gridY = -1;
+    if (_lastGridCols > 0 && _lastGridRows > 0) {
+        float relGridX = mEvent.relativeX - _lastGridStartX;
+        float relGridY = mEvent.relativeY - _lastGridStartY;
+        
+        if (relGridX >= 0 && relGridY >= 0 && 
+            relGridX <= (_lastGridCellW * _lastGridCols) && 
+            relGridY <= (_lastGridCellH * _lastGridRows)) {
+            
+            mEvent.gridX = static_cast<int>(relGridX / _lastGridCellW);
+            mEvent.gridY = static_cast<int>(relGridY / _lastGridCellH);
+        }
+    }
+    _mouseEvents.push_back(mEvent);
 }
 
 void Allegro5Display::handleMouseButtonDown(const ALLEGRO_EVENT& event) {
@@ -173,10 +194,7 @@ void Allegro5Display::handleMouseButtonDown(const ALLEGRO_EVENT& event) {
         float relGridX = mEvent.relativeX - _lastGridStartX;
         float relGridY = mEvent.relativeY - _lastGridStartY;
         
-        if (relGridX >= 0 && relGridY >= 0 && 
-            relGridX <= (_lastGridCellW * _lastGridCols) && 
-            relGridY <= (_lastGridCellH * _lastGridRows)) {
-            
+        if (relGridX >= 0 && relGridY >= 0 && relGridX <= (_lastGridCellW * _lastGridCols) && relGridY <= (_lastGridCellH * _lastGridRows)) {
             mEvent.gridX = static_cast<int>(relGridX / _lastGridCellW);
             mEvent.gridY = static_cast<int>(relGridY / _lastGridCellH);
         }
@@ -249,10 +267,19 @@ void Allegro5Display::drawGrid(const std::vector<Cell>& cells, int gridWidth, in
                     }
                 } 
                 else {
-                    Arcade::Color renderColor = cell.bg;
-                    if (cell.c != ' ' && cell.c != '\0')
-                        renderColor = cell.fg;
-                    al_draw_filled_rectangle(cx1, cy1, cx2, cy2, toAllegroColor(renderColor));
+                    Arcade::Color renderBg = cell.bg;
+                    if (cell.c != ' ' && cell.bg.r == 0 && cell.bg.g == 0 && cell.bg.b == 0) {
+                        renderBg = cell.fg; 
+                    }
+                    al_draw_filled_rectangle(cx1, cy1, cx2, cy2, toAllegroColor(renderBg));
+                    if (cell.c != ' ' && cell.c != '\0') {
+                        char str[2] = {cell.c, '\0'};
+                        float textX = cx1 + (cellW / 2.0f);
+                        float textY = cy1 + (cellH / 2.0f) - (al_get_font_line_height(_font) / 2.0f);
+                        bool isSameColor = (renderBg.r == cell.fg.r && renderBg.g == cell.fg.g && renderBg.b == cell.fg.b);
+                        Arcade::Color textCol = isSameColor ? Colors::Black : cell.fg;
+                        al_draw_text(_font, toAllegroColor(textCol), textX, textY, ALLEGRO_ALIGN_CENTER, str);
+                    }
                 }
                 if (cell.highlight) {
                     al_draw_filled_rectangle(cx1, cy1, cx2, cy2, al_map_rgba(255, 255, 255, 80));
