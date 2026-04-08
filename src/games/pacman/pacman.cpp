@@ -145,8 +145,6 @@ namespace Arcade {
                 if (!isWall(testX, testY)) {
                     _startX = testX;
                     _startY = testY;
-                } else {
-                    _currentDir = Direction::NONE;
                 }
             }
 
@@ -165,7 +163,6 @@ namespace Arcade {
                     _moveTimer = 0.0f;
                 }
             }
-
         }
     }
 
