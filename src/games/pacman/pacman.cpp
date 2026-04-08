@@ -11,12 +11,15 @@
 #include <unordered_map>
 
 namespace Arcade {
-    Pacman::Pacman() : _startX(0), _startY(0), _score(0), _isGameOver(false), _hasWon(false) {}
+    Pacman::Pacman() : _startX(0), _startY(0), _score(0), _isGameOver(false), _hasWon(false), _currentDir(Direction::NONE), _nextDir(Direction::NONE), _moveTimer(0) {}
 
     void Pacman::init() {
         _score = 0;
         _isGameOver = false;
         _hasWon = false;
+        _currentDir = Direction::NONE;
+        _nextDir = Direction::NONE;
+        _moveTimer = 0;
         _pacmanImg = loadFile("assets/pacman/pacman.png");
         _wallImg = loadFile("assets/pacman/wall.png");
         _pacgumImg = loadFile("assets/pacman/pacgum.png");
@@ -67,14 +70,70 @@ namespace Arcade {
         }
     }
 
-    void Pacman::close() {
-        // Rien de spécial à fermer pour le moment
-    }
-
     void Pacman::update(float deltaTime, const std::vector<Key>& keys) {
-        (void)deltaTime;
-        (void)keys;
-        // La logique des déplacements et timers viendra ici
+        if (_isGameOver || _hasWon) return;
+
+        for (auto key : keys) {
+            if (key == Key::UP) _nextDir = Direction::UP;
+            else if (key == Key::DOWN) _nextDir = Direction::DOWN;
+            else if (key == Key::LEFT) _nextDir = Direction::LEFT;
+            else if (key == Key::RIGHT) _nextDir = Direction::RIGHT;
+        }
+        _moveTimer += deltaTime;
+
+        if (_moveTimer >= _moveSpeed) {
+            _moveTimer = 0.0f;
+
+            int gridWidth = _map[0].size();
+            int gridHeight = _map.size();
+
+            auto getTargetPos = [&](Direction dir, int& x, int& y) {
+                x = _startX; y = _startY;
+                if (dir == Direction::UP) y--;
+                else if (dir == Direction::DOWN) y++;
+                else if (dir == Direction::LEFT) x--;
+                else if (dir == Direction::RIGHT) x++;
+
+                if (x < 0) x = gridWidth - 1;
+                else if (x >= gridWidth) x = 0;
+            };
+
+            auto isWall = [&](int x, int y) {
+                if (y < 0 || y >= gridHeight || x < 0 || x >= gridWidth) return true;
+                TileType type = _map[y][x];
+                return (type == TileType::WALL || type == TileType::GHOST_DOOR);
+            };
+    
+            int testX, testY = 0;
+            getTargetPos(_nextDir, testX, testY);
+
+            if (!isWall(testX, testY)) {
+                _currentDir = _nextDir;
+                _startX = testX;
+                _startY = testY;
+            } 
+            else {
+                getTargetPos(_currentDir, testX, testY);
+                if (!isWall(testX, testY)) {
+                    _startX = testX;
+                    _startY = testY;
+                } else {
+                    _currentDir = Direction::NONE;
+                }
+            }
+
+            TileType currentTile = _map[_startY][_startX];
+            
+            if (currentTile == TileType::PACGUM) {
+                _map[_startY][_startX] = TileType::EMPTY;
+                _score += 10;
+            }
+            else if (currentTile == TileType::SUPER_PACGUM) {
+                _map[_startY][_startX] = TileType::EMPTY;
+                _score += 50;
+                // TODO: blue ghost
+            }
+        }
     }
 
     void Pacman::render(IDisplayModule& display) {
@@ -97,6 +156,23 @@ namespace Arcade {
                     if (!_pacmanImg.empty()) {
                         cell.imageData = _pacmanImg.data();
                         cell.imageSize = _pacmanImg.size();
+                        switch (_currentDir) {
+                            case Direction::RIGHT:
+                                cell.imageAngle = 0.0f;
+                                break;
+                            case Direction::DOWN:
+                                cell.imageAngle = 90.0f;
+                                break;
+                            case Direction::UP:
+                                cell.imageAngle = 270.0f;
+                                break;
+                            case Direction::LEFT:
+                                cell.imageFlipX = true; 
+                                break;
+                            case Direction::NONE:
+                            default:
+                                break;
+                        }
                     }
                 } 
                 else {
@@ -156,6 +232,8 @@ namespace Arcade {
         display.drawText("SCORE: " + std::to_string(_score), 0.5f, 0.05f, Colors::White);
     }
 
+
+    void Pacman::close() {}
     bool Pacman::isGameOver() const { return _isGameOver; }
     bool Pacman::hasWon() const { return _hasWon; }
     int Pacman::getScore() const { return _score; }

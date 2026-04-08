@@ -55,6 +55,12 @@ namespace Arcade {
             std::vector<unsigned char> _superPacgumImg;
             std::vector<unsigned char> _ghostDoor;
             std::vector<unsigned char> loadFile(const std::string& path);
+
+            enum class Direction { UP, DOWN, LEFT, RIGHT, NONE };
+            Direction _currentDir = Direction::NONE;
+            Direction _nextDir = Direction::NONE;
+            float _moveTimer = 0.0f;
+            float _moveSpeed = 0.15f;
     };
 
 }
