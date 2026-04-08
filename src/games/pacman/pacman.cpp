@@ -17,13 +17,17 @@ namespace Arcade {
         _score = 0;
         _isGameOver = false;
         _hasWon = false;
-        _pacmanImg = loadFile("assets/pacman.png");
+        _pacmanImg = loadFile("assets/pacman/pacman.png");
+        _wallImg = loadFile("assets/pacman/wall.png");
+        _pacgumImg = loadFile("assets/pacman/pacgum.png");
+        _superPacgumImg = loadFile("assets/pacman/super_pacgum.png");
+        _ghostDoor = loadFile("assets/pacman/ghostdoor.png");
         loadMap();
     }
 
     void Pacman::loadMap() {
         _map.clear();
-        std::ifstream file("assets/map.txt");
+        std::ifstream file("assets/pacman/map.txt");
 
         if (!file.is_open()) {
             std::cerr << "Erreur: Impossible d'ouvrir assets/map.txt" << std::endl;
@@ -101,21 +105,37 @@ namespace Arcade {
                             cell.c = '#';
                             cell.fg = Colors::Blue;
                             cell.bg = Colors::Blue;
+                            if (!_wallImg.empty()) {
+                                cell.imageData = _wallImg.data();
+                                cell.imageSize = _wallImg.size();
+                            }
                             break;
                         case TileType::PACGUM:
                             cell.c = '.';
                             cell.fg = Colors::Yellow;
                             cell.bg = Colors::Black;
+                            if (!_pacgumImg.empty()) {
+                                cell.imageData = _pacgumImg.data();
+                                cell.imageSize = _pacgumImg.size();
+                            }
                             break;
                         case TileType::SUPER_PACGUM:
                             cell.c = 'O';
                             cell.fg = Colors::White;
                             cell.bg = Colors::Black;
+                            if (!_superPacgumImg.empty()) {
+                                cell.imageData = _superPacgumImg.data();
+                                cell.imageSize = _superPacgumImg.size();
+                            }
                             break;
                         case TileType::GHOST_DOOR:
                             cell.c = '-';
                             cell.fg = Colors::Magenta;
                             cell.bg = Colors::Black;
+                            if (!_ghostDoor.empty()) {
+                                cell.imageData = _ghostDoor.data();
+                                cell.imageSize = _ghostDoor.size();
+                            }
                             break;
                         case TileType::GHOST_ZONE:
                         case TileType::EMPTY:
