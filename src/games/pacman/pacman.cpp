@@ -11,7 +11,20 @@
 #include <unordered_map>
 
 namespace Arcade {
-    Pacman::Pacman() : _startX(0), _startY(0), _score(0), _isGameOver(false), _hasWon(false), _currentDir(Direction::NONE), _nextDir(Direction::NONE), _moveTimer(0) {}
+    Pacman::Pacman() {
+        _startX = 0;
+        _startY = 0;
+        _score = 0;
+        _isGameOver = false;
+        _hasWon = false;
+        _currentDir = Direction::NONE;
+        _nextDir = Direction::NONE;
+        _moveTimer = 0;
+        _animSpeed = 0;
+        _animTimer = 0;
+        _isMouthOpen = true;
+        _pacgumsLeft = 0;
+    }
 
     void Pacman::init() {
         _score = 0;
@@ -20,7 +33,13 @@ namespace Arcade {
         _currentDir = Direction::NONE;
         _nextDir = Direction::NONE;
         _moveTimer = 0;
-        _pacmanImg = loadFile("assets/pacman/pacman.png");
+        _animSpeed = 0.10f;
+        _animTimer = 0;
+        _pacgumsLeft = 0;
+        _moveSpeed = 0.15f;
+        _isMouthOpen = true;
+        _pacmanOpenImg = loadFile("assets/pacman/open.png");
+        _pacmanClosedImg = loadFile("assets/pacman/close.png");
         _wallImg = loadFile("assets/pacman/wall.png");
         _pacgumImg = loadFile("assets/pacman/pacgum.png");
         _superPacgumImg = loadFile("assets/pacman/super_pacgum.png");
@@ -30,6 +49,7 @@ namespace Arcade {
 
     void Pacman::loadMap() {
         _map.clear();
+        _pacgumsLeft = 0;
         std::ifstream file("assets/pacman/map.txt");
 
         if (!file.is_open()) {
@@ -60,6 +80,9 @@ namespace Arcade {
                 } 
                 else if (tileDictionary.find(c) != tileDictionary.end()) {
                     row.push_back(tileDictionary.at(c));
+                    if (tileDictionary.at(c) == TileType::PACGUM || tileDictionary.at(c) == TileType::SUPER_PACGUM) {
+                        _pacgumsLeft++;
+                    }
                 } 
                 else {
                     row.push_back(TileType::EMPTY);
@@ -80,6 +103,11 @@ namespace Arcade {
             else if (key == Key::RIGHT) _nextDir = Direction::RIGHT;
         }
         _moveTimer += deltaTime;
+        _animTimer += deltaTime;
+        if (_animTimer >= _animSpeed) {
+            _animTimer = 0.0f;
+            _isMouthOpen = !_isMouthOpen;
+        }
 
         if (_moveTimer >= _moveSpeed) {
             _moveTimer = 0.0f;
@@ -123,16 +151,21 @@ namespace Arcade {
             }
 
             TileType currentTile = _map[_startY][_startX];
-            
-            if (currentTile == TileType::PACGUM) {
+            if (currentTile == TileType::PACGUM || currentTile == TileType::SUPER_PACGUM) {
+                _score += (currentTile == TileType::PACGUM) ? 10 : 50;
                 _map[_startY][_startX] = TileType::EMPTY;
-                _score += 10;
+                _pacgumsLeft--;
+                if (_pacgumsLeft <= 0) {
+                    if (_moveSpeed > 0.05f) {
+                        _moveSpeed -= 0.02f; 
+                    }
+                    loadMap();
+                    _currentDir = Direction::NONE;
+                    _nextDir = Direction::NONE;
+                    _moveTimer = 0.0f;
+                }
             }
-            else if (currentTile == TileType::SUPER_PACGUM) {
-                _map[_startY][_startX] = TileType::EMPTY;
-                _score += 50;
-                // TODO: blue ghost
-            }
+
         }
     }
 
@@ -153,29 +186,34 @@ namespace Arcade {
                     cell.c = 'C';
                     cell.fg = Colors::Yellow;
                     cell.bg = Colors::Black;
-                    if (!_pacmanImg.empty()) {
-                        cell.imageData = _pacmanImg.data();
-                        cell.imageSize = _pacmanImg.size();
+                    if (!_pacmanOpenImg.empty() && !_pacmanClosedImg.empty()) {
+                        cell.imageData = _isMouthOpen ? _pacmanOpenImg.data() : _pacmanClosedImg.data();
+                        cell.imageSize = _isMouthOpen ? _pacmanOpenImg.size() : _pacmanClosedImg.size();
+                    }
+                    if (cell.imageData != nullptr) {
                         switch (_currentDir) {
                             case Direction::RIGHT:
                                 cell.imageAngle = 0.0f;
+                                cell.imageFlipX = false;
                                 break;
                             case Direction::DOWN:
                                 cell.imageAngle = 90.0f;
+                                cell.imageFlipX = false;
                                 break;
                             case Direction::UP:
                                 cell.imageAngle = 270.0f;
+                                cell.imageFlipX = false;
                                 break;
                             case Direction::LEFT:
-                                cell.imageFlipX = true; 
+                                cell.imageAngle = 0.0f;
+                                cell.imageFlipX = true;
                                 break;
                             case Direction::NONE:
                             default:
                                 break;
                         }
                     }
-                } 
-                else {
+                } else {
                     switch (_map[y][x]) {
                         case TileType::WALL:
                             cell.c = '#';
@@ -252,8 +290,6 @@ namespace Arcade {
         return std::vector<unsigned char>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
     }
 }
-
-
 
 extern "C" {
     Arcade::IGameModule* createGame() {

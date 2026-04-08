@@ -48,13 +48,20 @@ namespace Arcade {
             int _score;
             bool _isGameOver;
             bool _hasWon;
+            int _pacgumsLeft;
 
-            std::vector<unsigned char> _pacmanImg;
+            std::vector<unsigned char> _pacmanOpenImg;
+            std::vector<unsigned char> _pacmanClosedImg;
             std::vector<unsigned char> _wallImg;
             std::vector<unsigned char> _pacgumImg;
             std::vector<unsigned char> _superPacgumImg;
             std::vector<unsigned char> _ghostDoor;
             std::vector<unsigned char> loadFile(const std::string& path);
+
+            //ANIMATION CHRONOMETERS
+            float _animTimer = 0.0f;
+            float _animSpeed = 0.10f;
+            bool _isMouthOpen = true;
 
             enum class Direction { UP, DOWN, LEFT, RIGHT, NONE };
             Direction _currentDir = Direction::NONE;
