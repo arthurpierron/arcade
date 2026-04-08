@@ -8,6 +8,7 @@
 #include "Core.hpp"
 #include <iostream>
 #include <algorithm>
+#include <fstream>
 
 namespace Arcade {
 
@@ -53,9 +54,14 @@ namespace Arcade {
                         GameMetadata meta;
                         meta.fileName = fileName;
                         meta.cleanName = cleanLibName(fileName);
-                        int (*getScore)() = (int (*)())dlsym(handle, "getHighScore");
-                        if (getScore)
-                            meta.highScore = getScore();
+                        std::string scoreFileName = ".score_" + meta.cleanName;
+                        std::ifstream scoreFile(scoreFileName);
+                        if (scoreFile.is_open()) {
+                            scoreFile >> meta.highScore;
+                            scoreFile.close();
+                        } else {
+                            meta.highScore = 0;
+                        }
                         void (*getPrev)(const unsigned char**, unsigned int*) = 
                             (void (*)(const unsigned char**, unsigned int*))dlsym(handle, "getPreviewData");
                         
@@ -197,6 +203,7 @@ namespace Arcade {
                 for (auto key : keys) {
                     if (key == Key::ESCAPE) {
                         _display->close(); 
+                        return;
                     } 
                     else if (key == Key::BACKSPACE && !_playerName.empty()) {
                         _playerName.pop_back(); 
@@ -296,6 +303,16 @@ namespace Arcade {
                     _game->render(*_display);
                     _display->display();
                     if (_game->isGameOver()) {
+                        int finalScore = _game->getScore();
+                        if (finalScore > _gameLibs[_selectedGameIndex].highScore) {
+                            _gameLibs[_selectedGameIndex].highScore = finalScore;
+                            std::string scoreFileName = ".score_" + _gameLibs[_selectedGameIndex].cleanName;
+                            std::ofstream scoreFile(scoreFileName);
+                            if (scoreFile.is_open()) {
+                                scoreFile << finalScore;
+                                scoreFile.close();
+                            }
+                        }
                         _game->close();
                         _gameLoader->destroyInstance(_game, "destroyGame");
                         _game = nullptr;
