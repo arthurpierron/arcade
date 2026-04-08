@@ -220,9 +220,14 @@ void SDL2Display::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gr
                     }
                 } 
                 else {
-                    SDL_SetRenderDrawColor(_renderer, cell.bg.r, cell.bg.g, cell.bg.b, cell.bg.a);
-                    SDL_RenderFillRect(_renderer, &rect);
+                    Arcade::Color renderColor = cell.bg;
+                    if (cell.c != ' ' && cell.c != '\0') {
+                        renderColor = cell.fg;
                 }
+
+                SDL_SetRenderDrawColor(_renderer, renderColor.r, renderColor.g, renderColor.b, renderColor.a);
+                SDL_RenderFillRect(_renderer, &rect);
+            }
                 if (cell.highlight) {
                     SDL_SetRenderDrawColor(_renderer, 255, 255, 255, 80);
                     SDL_RenderFillRect(_renderer, &rect);

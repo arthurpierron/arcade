@@ -21,13 +21,16 @@ core:
 games:
 	@echo "Aucun jeu a compiler pour le moment."
 
-graphicals: arcade_ncurses.so arcade_sdl2.so
+graphicals: arcade_ncurses.so arcade_sdl2.so arcade_allegro5.so
 
 arcade_ncurses.so:
 	$(CXX) $(CXXFLAGS) -shared src/graphicals/Ncurses/NCursesDisplay.cpp -o $(LIB_DIR)/arcade_ncurses.so -lncurses
 
 arcade_sdl2.so:
 	$(CXX) $(CXXFLAGS) -shared src/graphicals/SDL2/SDL2Display.cpp -o $(LIB_DIR)/arcade_sdl2.so -lSDL2 -lSDL2_ttf -lSDL2_mixer -lSDL2_image
+
+arcade_allegro5.so:
+	$(CXX) $(CXXFLAGS) -shared src/graphicals/Allegro5/Allegro5Display.cpp -o $(LIB_DIR)/arcade_allegro5.so -lallegro_image -lallegro_font -lallegro_ttf -lallegro_audio -lallegro_acodec -lallegro_primitives -lallegro_memfile -lallegro
 
 clean:
 	rm -f src/*.o src/core/*.o src/graphicals/Ncurses/*.o
