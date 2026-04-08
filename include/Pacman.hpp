@@ -68,6 +68,38 @@ namespace Arcade {
             Direction _nextDir = Direction::NONE;
             float _moveTimer = 0.0f;
             float _moveSpeed = 0.15f;
+
+            enum class GhostState {
+                NORMAL,
+                VULNERABLE,
+                DEAD,
+                RESPAWNING
+            };
+            struct Ghost {
+                int id;
+                int x;
+                int y;
+                Direction dir;
+                GhostState state;
+                float respawnTimer;
+            };
+
+            std::vector<Ghost> _ghosts;
+            std::vector<unsigned char> _ghostImg;
+            std::vector<unsigned char> _ghostVulnerableImg;
+            std::vector<unsigned char> _ghostDeadImg;
+
+            float _ghostMoveTimer = 0.0f;
+            float _ghostMoveSpeed = 0.40f;
+            float _ghostReleaseTimer = 0.0f;
+            float _ghostReleaseDelay = 10.0f;
+            void updateGhosts(float deltaTime);
+            bool _isSuperModeActive = false;
+            float _superModeTimer = 0.0f;
+            float _superModeDuration = 8.0f;
+
+            int _prevX = 0;
+            int _prevY = 0;
     };
 
 }
