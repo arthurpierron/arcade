@@ -36,21 +36,37 @@ namespace Arcade {
         _graphicalLibs.clear();
         _gameLibs.clear();
 
-        if (!std::filesystem::exists("./lib")) {
+        if (!std::filesystem::exists("./lib"))
             return;
-        }
 
         for (const auto& entry : std::filesystem::directory_iterator("./lib")) {
             if (entry.path().extension() == ".so") {
                 std::string fullPath = entry.path().string();
                 std::string fileName = entry.path().filename().string();
 
-                void* handle = dlopen(fullPath.c_str(), RTLD_LAZY | RTLD_LOCAL | RTLD_NODELETE);
+                void* handle = dlopen(fullPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
                 if (handle) {
                     if (dlsym(handle, "createDisplay")) {
                         _graphicalLibs.push_back(fileName);
-                    } else if (dlsym(handle, "createGame")) {
-                        _gameLibs.push_back(fileName);
+                    }
+                    else if (dlsym(handle, "createGame")) {
+                        GameMetadata meta;
+                        meta.fileName = fileName;
+                        meta.cleanName = cleanLibName(fileName);
+                        int (*getScore)() = (int (*)())dlsym(handle, "getHighScore");
+                        if (getScore)
+                            meta.highScore = getScore();
+                        void (*getPrev)(const unsigned char**, unsigned int*) = 
+                            (void (*)(const unsigned char**, unsigned int*))dlsym(handle, "getPreviewData");
+                        
+                        if (getPrev) {
+                            const unsigned char* data = nullptr;
+                            unsigned int size = 0;
+                            getPrev(&data, &size);
+                            if (data && size > 0)
+                                meta.previewImage.assign(data, data + size);
+                        }
+                        _gameLibs.push_back(meta);
                     }
                     dlclose(handle);
                 }
@@ -78,7 +94,7 @@ namespace Arcade {
             float yPos1 = yStart + i * (itemHeight + gap);
             float yPos2 = yPos1 + itemHeight;
             float yCenter = yPos1 + (itemHeight / 2.0f);
-            std::string cleanName = cleanLibName(_gameLibs[i]);
+            std::string cleanName = _gameLibs[i].cleanName;
 
             if (i == _selectedGameIndex) {
                 if (_isSelectingGame) {
@@ -124,15 +140,28 @@ namespace Arcade {
 
     void Core::displayPreviewColumn() {
         float rightBoxX1 = 0.63f, rightBoxX2 = 0.95f, rightCenterX = 0.79f;
-        std::string currentGame = _gameLibs.empty() ? "None" : cleanLibName(_gameLibs[_selectedGameIndex]);
-
-        _display->drawText(currentGame, rightCenterX, 0.25f, Colors::Yellow, nullptr, 1.5f);
-        _display->drawRect(rightBoxX1, 0.3f, rightBoxX2, 0.65f, Colors::Black);
-        _display->drawText("[ IMAGE PREVIEW ]", rightCenterX, 0.475f, Colors::Gray);
         
+        if (_gameLibs.empty()) {
+            _display->drawText("None", rightCenterX, 0.25f, Colors::Yellow, nullptr, 1.5f);
+            return;
+        }
+        const auto& currentMeta = _gameLibs[_selectedGameIndex];
+        _display->drawText(currentMeta.cleanName, rightCenterX, 0.25f, Colors::Yellow, nullptr, 1.5f);
+        if (!currentMeta.previewImage.empty()) {
+            std::vector<Arcade::Cell> previewGrid(1);
+            previewGrid[0].imageData = currentMeta.previewImage.data();
+            previewGrid[0].imageSize = currentMeta.previewImage.size();
+            
+            _display->drawGrid(previewGrid, 1, 1, rightBoxX1, 0.31f, rightBoxX2, 0.65f);
+        } else {
+            _display->drawRect(rightBoxX1, 0.31f, rightBoxX2, 0.65f, Colors::Black);
+            _display->drawText("NO PREVIEW", rightCenterX, 0.48f, Colors::DarkGray);
+        }
         _display->drawRect(rightBoxX1, 0.7f, rightBoxX2, 0.85f, {40, 40, 40, 255});
         _display->drawText("HIGH SCORE", rightCenterX, 0.74f, Colors::Cyan, nullptr, 1.0f);
-        _display->drawText("999 999", rightCenterX, 0.8f, Colors::White, nullptr, 1.5f);
+        
+        std::string scoreStr = std::to_string(currentMeta.highScore);
+        _display->drawText(scoreStr, rightCenterX, 0.8f, Colors::White, nullptr, 1.5f);
     }
 
     void Core::displayMenu() {
@@ -195,7 +224,7 @@ namespace Arcade {
                                 _displayLoader->destroyInstance(_display, "destroyDisplay");
                             }
                             loadDisplayLib(graphicPath);
-                            std::string gamePath = "./lib/" + _gameLibs[_selectedGameIndex];
+                            std::string gamePath = "./lib/" + _gameLibs[_selectedGameIndex].fileName;
                             _gameLoader = std::make_unique<DLLoader<IGameModule>>(gamePath);
                             _game = _gameLoader->getInstance("createGame");
                             _game->init();
@@ -206,8 +235,39 @@ namespace Arcade {
                     }
                 }
 
-                if (!_display->isOpen()) break;
-
+                auto mouseEvents = _display->getMouseEvents();
+                for (const auto& event : mouseEvents) {
+                    if (event.button == Key::MOUSE_LEFT) {
+                        float mx = event.relativeX;
+                        float my = event.relativeY;
+                        float yStart = 0.28f, itemHeight = 0.06f, gap = 0.02f;
+                        if (mx >= 0.05f && mx <= 0.30f) {
+                            for (size_t i = 0; i < _gameLibs.size(); ++i) {
+                                float yPos1 = yStart + i * (itemHeight + gap);
+                                float yPos2 = yPos1 + itemHeight;
+                                if (my >= yPos1 && my <= yPos2) {
+                                    _isSelectingGame = true; 
+                                    _selectedGameIndex = i;
+                                    break;
+                                }
+                            }
+                        }
+                        else if (mx >= 0.34f && mx <= 0.59f) {
+                            for (size_t i = 0; i < _graphicalLibs.size(); ++i) {
+                                float yPos1 = yStart + i * (itemHeight + gap);
+                                float yPos2 = yPos1 + itemHeight;
+                                
+                                if (my >= yPos1 && my <= yPos2) {
+                                    _isSelectingGame = false;
+                                    _selectedGraphicIndex = i;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (!_display->isOpen())
+                    break;
                 std::string typedText = _display->getTextInput();
                 if (_playerName.length() + typedText.length() <= 12) {
                     _playerName += typedText;

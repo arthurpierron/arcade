@@ -36,8 +36,15 @@ namespace Arcade {
 
         void findAvailableLibraries();
 
+        struct GameMetadata {
+            std::string fileName;
+            std::string cleanName;
+            std::vector<unsigned char> previewImage;
+            int highScore = 0;
+        };
+
         std::vector<std::string> _graphicalLibs;
-        std::vector<std::string> _gameLibs;
+        std::vector<GameMetadata> _gameLibs;
         std::string _playerName;
         size_t _selectedGameIndex = 0;
         size_t _selectedGraphicIndex = 0;
