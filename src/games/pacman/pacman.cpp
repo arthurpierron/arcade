@@ -10,7 +10,131 @@
 #include <iostream>
 #include <unordered_map>
 
+extern unsigned char assets_pacman_preview_pacman_png[];
+extern unsigned int assets_pacman_preview_pacman_png_len;
+
 namespace Arcade {
+
+    Ghost::Ghost(int id, int x, int y) : 
+        _id(id), _x(x), _y(y), _dir(Direction::UP), _state(GhostState::NORMAL), _respawnTimer(0.0f) {}
+
+    void Ghost::updateRespawn(float deltaTime) {
+        if (_state == GhostState::RESPAWNING) {
+            _respawnTimer += deltaTime;
+            if (_respawnTimer >= 5.0f) {
+                _state = GhostState::NORMAL;
+                _respawnTimer = 0.0f;
+            }
+        }
+    }
+
+    void Ghost::reverseDirection() {
+        if (_dir == Direction::UP) _dir = Direction::DOWN;
+        else if (_dir == Direction::DOWN) _dir = Direction::UP;
+        else if (_dir == Direction::LEFT) _dir = Direction::RIGHT;
+        else if (_dir == Direction::RIGHT) _dir = Direction::LEFT;
+    }
+
+    void Ghost::move(const std::vector<std::vector<TileType>>& map, int pacmanX, int pacmanY, const std::vector<Ghost>& allGhosts) {
+        if (_state == GhostState::RESPAWNING) return;
+
+        int gridWidth = map[0].size();
+        int gridHeight = map.size();
+        std::vector<Direction> possibleDirs;
+
+        auto checkAndAddDir = [&](Direction dir, Direction oppositeDir, int dx, int dy) {
+            if (_dir == oppositeDir) return;
+            int testX = _x + dx;
+            int testY = _y + dy;
+            if (testX < 0) testX = gridWidth - 1;
+            if (testX >= gridWidth) testX = 0;
+
+            bool isOccupied = false;
+            if (_state != GhostState::DEAD && _state != GhostState::RESPAWNING) {
+                for (const auto& otherGhost : allGhosts) {
+                    if (otherGhost.getId() != _id && otherGhost.getX() == testX && otherGhost.getY() == testY && 
+                        otherGhost.getState() != GhostState::DEAD && otherGhost.getState() != GhostState::RESPAWNING) {
+                        isOccupied = true;
+                        break;
+                    }
+                }
+            }
+
+            bool isWall = (map[testY][testX] == TileType::WALL);
+            if (_state == GhostState::DEAD) isWall = false;
+
+            if (testY >= 0 && testY < gridHeight && !isWall && !isOccupied) {
+                possibleDirs.push_back(dir);
+            }
+        };
+
+        checkAndAddDir(Direction::UP, Direction::DOWN, 0, -1);
+        checkAndAddDir(Direction::DOWN, Direction::UP, 0, 1);
+        checkAndAddDir(Direction::LEFT, Direction::RIGHT, -1, 0);
+        checkAndAddDir(Direction::RIGHT, Direction::LEFT, 1, 0);
+
+        if (possibleDirs.empty()) {
+            reverseDirection();
+            possibleDirs.push_back(_dir);
+        }
+
+        int targetX = pacmanX;
+        int targetY = pacmanY;
+
+        if (_state == GhostState::DEAD) {
+            bool found = false;
+            for (int y = 0; y < gridHeight && !found; ++y) {
+                for (int x = 0; x < gridWidth && !found; ++x) {
+                    if (map[y][x] == TileType::GHOST_ZONE) {
+                        targetX = x; targetY = y; found = true;
+                    }
+                }
+            }
+        } 
+        else if (map[_y][_x] == TileType::GHOST_ZONE) {
+            targetX = _x; targetY = _y - 4;
+        } 
+        else if (_state == GhostState::NORMAL) {
+            if (_id == 0) { targetX = pacmanX; targetY = pacmanY; }
+            else if (_id == 1) { targetX = pacmanX; targetY = pacmanY - 3; }
+            else if (_id == 2) { targetX = pacmanX + 3; targetY = pacmanY; }
+            else if (_id == 3) { targetX = pacmanX; targetY = pacmanY + 3; }
+        }
+
+        Direction bestDir = possibleDirs[0];
+        int minDistance = 999999;
+
+        for (Direction dir : possibleDirs) {
+            int nextX = _x; int nextY = _y;
+            if (dir == Direction::UP) nextY--;
+            else if (dir == Direction::DOWN) nextY++;
+            else if (dir == Direction::LEFT) nextX--;
+            else if (dir == Direction::RIGHT) nextX++;
+
+            int distance = std::abs(nextX - targetX) + std::abs(nextY - targetY);
+            if (_state == GhostState::VULNERABLE) distance = -distance; 
+
+            if (distance < minDistance) {
+                minDistance = distance;
+                bestDir = dir;
+            }
+        }
+
+        _dir = bestDir;
+        if (_dir == Direction::UP) _y--;
+        else if (_dir == Direction::DOWN) _y++;
+        else if (_dir == Direction::LEFT) _x--;
+        else if (_dir == Direction::RIGHT) _x++;
+
+        if (_x < 0) _x = gridWidth - 1;
+        else if (_x >= gridWidth) _x = 0;
+        
+        if (_state == GhostState::DEAD && map[_y][_x] == TileType::GHOST_ZONE) {
+            _state = GhostState::RESPAWNING;
+            _respawnTimer = 0.0f;
+        }
+    }
+
     Pacman::Pacman() {
         _startX = 0;
         _startY = 0;
@@ -97,7 +221,7 @@ namespace Arcade {
                     _startY = y;
                 } else if (c == 'G') {
                     row.push_back(TileType::GHOST_ZONE);
-                    _ghosts.push_back({ghostId, x, y, Direction::UP, GhostState::NORMAL, 0.0f}); 
+                    _ghosts.push_back(Ghost(ghostId, x, y));
                     ghostId++;
                 } else if (tileDictionary.find(c) != tileDictionary.end()) {
                     row.push_back(tileDictionary.at(c));
@@ -182,14 +306,10 @@ namespace Arcade {
                     _score += 50;
                     _isSuperModeActive = true;
                     _superModeTimer = 0.0f;
-                    
                     for (auto& ghost : _ghosts) {
-                        if (ghost.state != GhostState::DEAD) {
-                            ghost.state = GhostState::VULNERABLE;
-                            if (ghost.dir == Direction::UP) ghost.dir = Direction::DOWN;
-                            else if (ghost.dir == Direction::DOWN) ghost.dir = Direction::UP;
-                            else if (ghost.dir == Direction::LEFT) ghost.dir = Direction::RIGHT;
-                            else if (ghost.dir == Direction::RIGHT) ghost.dir = Direction::LEFT;
+                        if (ghost.getState() != GhostState::DEAD) {
+                            ghost.setState(GhostState::VULNERABLE);
+                            ghost.reverseDirection();
                         }
                     }
                 }
@@ -213,20 +333,21 @@ namespace Arcade {
             if (_superModeTimer >= _superModeDuration) {
                 _isSuperModeActive = false;
                 for (auto& ghost : _ghosts) {
-                    if (ghost.state == GhostState::VULNERABLE) {
-                        ghost.state = GhostState::NORMAL;
+                    if (ghost.getState() == GhostState::VULNERABLE) {
+                        ghost.setState(GhostState::NORMAL);
                     }
                 }
             }
         }
         updateGhosts(deltaTime);
         for (auto& ghost : _ghosts) {
-            if (ghost.state == GhostState::DEAD) continue;
-            if (ghost.x == _startX && ghost.y == _startY) {
-                if (ghost.state == GhostState::NORMAL) {
+            if (ghost.getState() == GhostState::DEAD)
+                continue;
+            if (ghost.getX() == _startX && ghost.getY() == _startY) {
+                if (ghost.getState() == GhostState::NORMAL) {
                     _isGameOver = true;
-                } else if (ghost.state == GhostState::VULNERABLE) {
-                    ghost.state = GhostState::DEAD;
+                } else if (ghost.getState() == GhostState::VULNERABLE) {
+                    ghost.setState(GhostState::DEAD);
                     _score += 200;
                 }
             }
@@ -249,7 +370,7 @@ namespace Arcade {
 
                 bool isGhostHere = false;
                 for (const auto& ghost : _ghosts) {
-                    if (ghost.x == x && ghost.y == y) {
+                    if (ghost.getX() == x && ghost.getY() == y) {
                         isGhostHere = true;
                         currentGhost = ghost;
                         break;
@@ -291,14 +412,14 @@ namespace Arcade {
                     cell.fg = Colors::Red;
                     cell.bg = Colors::Black;
    
-                    if (currentGhost.state == GhostState::NORMAL && !_ghostImg.empty()) {
+                    if (currentGhost.getState() == GhostState::NORMAL && !_ghostImg.empty()) {
                         cell.imageData = _ghostImg.data();
                         cell.imageSize = _ghostImg.size();
-                    } else if (currentGhost.state == GhostState::VULNERABLE && !_ghostVulnerableImg.empty()) {
+                    } else if (currentGhost.getState() == GhostState::VULNERABLE && !_ghostVulnerableImg.empty()) {
                         cell.imageData = _ghostVulnerableImg.data();
                         cell.imageSize = _ghostVulnerableImg.size();
                         cell.fg = Colors::LightBlue;
-                    } else if ((currentGhost.state == GhostState::DEAD || currentGhost.state == GhostState::RESPAWNING) && !_ghostDeadImg.empty()) {
+                    } else if ((currentGhost.getState() == GhostState::DEAD || currentGhost.getState() == GhostState::RESPAWNING) && !_ghostDeadImg.empty()) {
                         cell.imageData = _ghostDeadImg.data();
                         cell.imageSize = _ghostDeadImg.size();
                         cell.c = '"';
@@ -366,147 +487,34 @@ namespace Arcade {
             _ghostReleaseTimer += deltaTime;
             return;
         }
+        
+        // 1. Les fantômes gèrent eux-mêmes leur réapparition
         for (auto& ghost : _ghosts) {
-            if (ghost.state == GhostState::RESPAWNING) {
-                ghost.respawnTimer += deltaTime;
-                if (ghost.respawnTimer >= 5.0f) {
-                    ghost.state = GhostState::NORMAL;
-                    ghost.respawnTimer = 0.0f;
-                }
-            }
+            ghost.updateRespawn(deltaTime);
         }
 
         _ghostMoveTimer += deltaTime;
         if (_ghostMoveTimer < _ghostMoveSpeed) return; 
         _ghostMoveTimer = 0.0f;
 
-        int gridWidth = _map[0].size();
-        int gridHeight = _map.size();
-
+        // 2. Les fantômes se déplacent et Pacman vérifie les collisions
         for (auto& ghost : _ghosts) {
-            if (ghost.state == GhostState::RESPAWNING) {
-                continue; 
-            }
+            int prevGhostX = ghost.getX();
+            int prevGhostY = ghost.getY(); 
 
-            std::vector<Direction> possibleDirs;
-            
-            auto checkAndAddDir = [&](Direction dir, Direction oppositeDir, int dx, int dy) {
-                if (ghost.dir == oppositeDir) return;
-                
-                int testX = ghost.x + dx;
-                int testY = ghost.y + dy;
-       
-                if (testX < 0) testX = gridWidth - 1;
-                if (testX >= gridWidth) testX = 0;
+            // LE FANTOME CALCULE SON CHEMIN TOUT SEUL !
+            ghost.move(_map, _startX, _startY, _ghosts);
 
-                bool isOccupied = false;
-                if (ghost.state != GhostState::DEAD && ghost.state != GhostState::RESPAWNING) {
-                    for (const auto& otherGhost : _ghosts) {
-                        if (otherGhost.id != ghost.id && otherGhost.x == testX && otherGhost.y == testY && 
-                            otherGhost.state != GhostState::DEAD && otherGhost.state != GhostState::RESPAWNING) {
-                            isOccupied = true;
-                            break;
-                        }
-                    }
-                }
-
-                bool isWall = (_map[testY][testX] == TileType::WALL);
-                if (ghost.state == GhostState::DEAD) {
-                    isWall = false; 
-                }
-
-                if (testY >= 0 && testY < gridHeight && !isWall && !isOccupied) {
-                    possibleDirs.push_back(dir);
-                }
-            };
-
-            checkAndAddDir(Direction::UP, Direction::DOWN, 0, -1);
-            checkAndAddDir(Direction::DOWN, Direction::UP, 0, 1);
-            checkAndAddDir(Direction::LEFT, Direction::RIGHT, -1, 0);
-            checkAndAddDir(Direction::RIGHT, Direction::LEFT, 1, 0);
-
-            if (possibleDirs.empty()) {
-                if (ghost.dir == Direction::UP) possibleDirs.push_back(Direction::DOWN);
-                else if (ghost.dir == Direction::DOWN) possibleDirs.push_back(Direction::UP);
-                else if (ghost.dir == Direction::LEFT) possibleDirs.push_back(Direction::RIGHT);
-                else if (ghost.dir == Direction::RIGHT) possibleDirs.push_back(Direction::LEFT);
-            }
-
-            int targetX = _startX;
-            int targetY = _startY;
-
-            if (ghost.state == GhostState::DEAD) {
-                bool found = false;
-                for (int y = 0; y < gridHeight && !found; ++y) {
-                    for (int x = 0; x < gridWidth && !found; ++x) {
-                        if (_map[y][x] == TileType::GHOST_ZONE) {
-                            targetX = x; 
-                            targetY = y;
-                            found = true; 
-                        }
-                    }
-                }
-            } 
-            else if (_map[ghost.y][ghost.x] == TileType::GHOST_ZONE) {
-                targetX = ghost.x;
-                targetY = ghost.y - 4;
-            } 
-            else if (ghost.state == GhostState::NORMAL) {
-                if (ghost.id == 0) { targetX = _startX; targetY = _startY; }
-                else if (ghost.id == 1) { targetX = _startX; targetY = _startY - 3; }
-                else if (ghost.id == 2) { targetX = _startX + 3; targetY = _startY; }
-                else if (ghost.id == 3) { targetX = _startX; targetY = _startY + 3; }
-            }
-
-            Direction bestDir = possibleDirs[0];
-            int minDistance = 999999;
-
-            for (Direction dir : possibleDirs) {
-                int nextX = ghost.x; int nextY = ghost.y;
-                if (dir == Direction::UP) nextY--;
-                else if (dir == Direction::DOWN) nextY++;
-                else if (dir == Direction::LEFT) nextX--;
-                else if (dir == Direction::RIGHT) nextX++;
-
-                int distance = std::abs(nextX - targetX) + std::abs(nextY - targetY);
-                if (ghost.state == GhostState::VULNERABLE) distance = -distance; 
-
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    bestDir = dir;
-                }
-            }
-
-            int prevGhostX = ghost.x;
-            int prevGhostY = ghost.y; 
-
-            ghost.dir = bestDir;
-            if (ghost.dir == Direction::UP) ghost.y--;
-            else if (ghost.dir == Direction::DOWN) ghost.y++;
-            else if (ghost.dir == Direction::LEFT) ghost.x--;
-            else if (ghost.dir == Direction::RIGHT) ghost.x++;
-
-            if (ghost.x < 0) ghost.x = gridWidth - 1;
-            else if (ghost.x >= gridWidth) ghost.x = 0;
-            
-            if (ghost.state == GhostState::DEAD && _map[ghost.y][ghost.x] == TileType::GHOST_ZONE) {
-                ghost.state = GhostState::RESPAWNING;
-                ghost.respawnTimer = 0.0f;
-            }
-
-            bool isExactHit = (ghost.x == _startX && ghost.y == _startY);
-            bool isSwapHit = (ghost.x == _prevX && ghost.y == _prevY && prevGhostX == _startX && prevGhostY == _startY);
+            bool isExactHit = (ghost.getX() == _startX && ghost.getY() == _startY);
+            bool isSwapHit = (ghost.getX() == _prevX && ghost.getY() == _prevY && prevGhostX == _startX && prevGhostY == _startY);
 
             if (isExactHit || isSwapHit) {
-                if (ghost.state == GhostState::NORMAL) {
+                if (ghost.getState() == GhostState::NORMAL) {
                     _isGameOver = true;
-                } else if (ghost.state == GhostState::VULNERABLE) {
-                    ghost.state = GhostState::DEAD;
+                } else if (ghost.getState() == GhostState::VULNERABLE) {
+                    ghost.setState(GhostState::DEAD);
                     _score += 200;
-                    if (ghost.dir == Direction::UP) ghost.dir = Direction::DOWN;
-                    else if (ghost.dir == Direction::DOWN) ghost.dir = Direction::UP;
-                    else if (ghost.dir == Direction::LEFT) ghost.dir = Direction::RIGHT;
-                    else if (ghost.dir == Direction::RIGHT) ghost.dir = Direction::LEFT;
+                    ghost.reverseDirection();
                 }
             }
         }
@@ -539,5 +547,10 @@ extern "C" {
 
     void destroyGame(Arcade::IGameModule* game) {
         delete game;
+    }
+
+    void getPreviewData(const unsigned char** data, unsigned int* size) {
+        *data = assets_pacman_preview_pacman_png;
+        *size = assets_pacman_preview_pacman_png_len;
     }
 }

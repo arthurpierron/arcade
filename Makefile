@@ -21,7 +21,7 @@ core:
 games: arcade_pacman.so
 
 arcade_pacman.so:
-	$(CXX) $(CXXFLAGS) -shared src/games/pacman/pacman.cpp -o $(LIB_DIR)/arcade_pacman.so
+	$(CXX) $(CXXFLAGS) -shared src/games/pacman/pacman.cpp src/games/pacman/PacmanPreview.cpp -o $(LIB_DIR)/arcade_pacman.so
 
 graphicals: arcade_ncurses.so arcade_sdl2.so arcade_allegro5.so
 

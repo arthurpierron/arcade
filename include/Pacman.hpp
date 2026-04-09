@@ -9,6 +9,7 @@
 #include <vector>
 #include <string>
 #include <fstream>
+#include <cmath>
 #include "IGameModule.hpp"
 
 namespace Arcade {
@@ -20,6 +21,42 @@ namespace Arcade {
         SUPER_PACGUM,
         GHOST_DOOR,
         GHOST_ZONE
+    };
+
+    enum class Direction { UP, DOWN, LEFT, RIGHT, NONE };
+
+    enum class GhostState {
+        NORMAL,
+        VULNERABLE,
+        DEAD,
+        RESPAWNING
+    };
+
+    class Ghost {
+        public:
+            Ghost(int id = -1, int x = 0, int y = 0);
+            ~Ghost() = default;
+
+            void updateRespawn(float deltaTime);
+            void move(const std::vector<std::vector<TileType>>& map, int pacmanX, int pacmanY, const std::vector<Ghost>& allGhosts);
+            void reverseDirection();
+
+            int getId() const { return _id; }
+            int getX() const { return _x; }
+            int getY() const { return _y; }
+            Direction getDir() const { return _dir; }
+            GhostState getState() const { return _state; }
+
+            void setDir(Direction dir) { _dir = dir; }
+            void setState(GhostState state) { _state = state; }
+
+        private:
+            int _id;
+            int _x;
+            int _y;
+            Direction _dir;
+            GhostState _state;
+            float _respawnTimer;
     };
 
     class Pacman : public IGameModule {
@@ -41,6 +78,7 @@ namespace Arcade {
 
         private:
             void loadMap(); 
+            void updateGhosts(float deltaTime);
 
             std::vector<std::vector<TileType>> _map;
             int _startX;
@@ -58,31 +96,15 @@ namespace Arcade {
             std::vector<unsigned char> _ghostDoor;
             std::vector<unsigned char> loadFile(const std::string& path);
 
-            //ANIMATION CHRONOMETERS
+            // ANIMATION CHRONOMETERS
             float _animTimer = 0.0f;
             float _animSpeed = 0.10f;
             bool _isMouthOpen = true;
 
-            enum class Direction { UP, DOWN, LEFT, RIGHT, NONE };
             Direction _currentDir = Direction::NONE;
             Direction _nextDir = Direction::NONE;
             float _moveTimer = 0.0f;
             float _moveSpeed = 0.15f;
-
-            enum class GhostState {
-                NORMAL,
-                VULNERABLE,
-                DEAD,
-                RESPAWNING
-            };
-            struct Ghost {
-                int id;
-                int x;
-                int y;
-                Direction dir;
-                GhostState state;
-                float respawnTimer;
-            };
 
             std::vector<Ghost> _ghosts;
             std::vector<unsigned char> _ghostImg;
@@ -93,7 +115,7 @@ namespace Arcade {
             float _ghostMoveSpeed = 0.40f;
             float _ghostReleaseTimer = 0.0f;
             float _ghostReleaseDelay = 10.0f;
-            void updateGhosts(float deltaTime);
+            
             bool _isSuperModeActive = false;
             float _superModeTimer = 0.0f;
             float _superModeDuration = 8.0f;
