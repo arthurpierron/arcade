@@ -9,11 +9,35 @@
 #include "IDisplayModule.hpp"
 #include <iostream>
 #include <unordered_map>
+#include <sstream>
 
 extern unsigned char assets_pacman_preview_pacman_png[];
 extern unsigned int assets_pacman_preview_pacman_png_len;
 
 namespace Arcade {
+
+    extern const unsigned char OPEN_PNG_DATA[];
+    extern const unsigned int  OPEN_PNG_SIZE;
+    extern const unsigned char CLOSE_PNG_DATA[];
+    extern const unsigned int  CLOSE_PNG_SIZE;
+    extern const unsigned char WALL_PNG_DATA[];
+    extern const unsigned int  WALL_PNG_SIZE;
+    extern const unsigned char PACGUM_PNG_DATA[];
+    extern const unsigned int  PACGUM_PNG_SIZE;
+    extern const unsigned char SUPER_PACGUM_PNG_DATA[];
+    extern const unsigned int  SUPER_PACGUM_PNG_SIZE;
+    extern const unsigned char GHOSTDOOR_PNG_DATA[];
+    extern const unsigned int  GHOSTDOOR_PNG_SIZE;
+    extern const unsigned char GHOST_PNG_DATA[];
+    extern const unsigned int  GHOST_PNG_SIZE;
+    extern const unsigned char GHOST_BLUE_PNG_DATA[];
+    extern const unsigned int  GHOST_BLUE_PNG_SIZE;
+    extern const unsigned char GHOST_EYES_PNG_DATA[];
+    extern const unsigned int  GHOST_EYES_PNG_SIZE;
+    extern const unsigned char PREVIEW_PACMAN_PNG_DATA[];
+    extern const unsigned int  PREVIEW_PACMAN_PNG_SIZE;
+    extern const unsigned char MAP_TXT_DATA[];
+    extern const unsigned int  MAP_TXT_SIZE;
 
     Ghost::Ghost(int id, int x, int y) : 
         _id(id), _x(x), _y(y), _dir(Direction::UP), _state(GhostState::NORMAL), _respawnTimer(0.0f) {}
@@ -175,15 +199,16 @@ namespace Arcade {
         _superModeDuration = 8.0f;
         _superModeTimer = 0.0f;
         _isMouthOpen = true;
-        _pacmanOpenImg = loadFile("assets/pacman/open.png");
-        _pacmanClosedImg = loadFile("assets/pacman/close.png");
-        _wallImg = loadFile("assets/pacman/wall.png");
-        _pacgumImg = loadFile("assets/pacman/pacgum.png");
-        _superPacgumImg = loadFile("assets/pacman/super_pacgum.png");
-        _ghostDoor = loadFile("assets/pacman/ghostdoor.png");
-        _ghostImg = loadFile("assets/pacman/ghost.png");
-        _ghostVulnerableImg = loadFile("assets/pacman/ghost_blue.png"); 
-        _ghostDeadImg = loadFile("assets/pacman/ghost_eyes.png");
+        _pacmanOpenImg.assign(OPEN_PNG_DATA, OPEN_PNG_DATA + OPEN_PNG_SIZE);
+        _pacmanClosedImg.assign(CLOSE_PNG_DATA, CLOSE_PNG_DATA + CLOSE_PNG_SIZE);
+        _wallImg.assign(WALL_PNG_DATA, WALL_PNG_DATA + WALL_PNG_SIZE);
+        _pacgumImg.assign(PACGUM_PNG_DATA, PACGUM_PNG_DATA + PACGUM_PNG_SIZE);
+        _superPacgumImg.assign(SUPER_PACGUM_PNG_DATA, SUPER_PACGUM_PNG_DATA + SUPER_PACGUM_PNG_SIZE);
+        _ghostDoor.assign(GHOSTDOOR_PNG_DATA, GHOSTDOOR_PNG_DATA + GHOSTDOOR_PNG_SIZE);
+        _ghostImg.assign(GHOST_PNG_DATA, GHOST_PNG_DATA + GHOST_PNG_SIZE);
+        _ghostVulnerableImg.assign(GHOST_BLUE_PNG_DATA, GHOST_BLUE_PNG_DATA + GHOST_BLUE_PNG_SIZE);
+        _ghostDeadImg.assign(GHOST_EYES_PNG_DATA, GHOST_EYES_PNG_DATA + GHOST_EYES_PNG_SIZE);
+        
         loadMap();
     }
 
@@ -192,13 +217,9 @@ namespace Arcade {
         _ghosts.clear();
         _pacgumsLeft = 0;
         int ghostId = 0;
-        std::ifstream file("assets/pacman/map.txt");
 
-        if (!file.is_open()) {
-            std::cerr << "Erreur: Impossible d'ouvrir assets/map.txt" << std::endl;
-            return;
-        }
-
+        std::string mapContent(reinterpret_cast<const char*>(MAP_TXT_DATA), MAP_TXT_SIZE);
+        std::istringstream file(mapContent);
         static const std::unordered_map<char, TileType> tileDictionary = {
             {'#', TileType::WALL},
             {'.', TileType::PACGUM},
@@ -488,7 +509,6 @@ namespace Arcade {
             return;
         }
         
-        // 1. Les fantômes gèrent eux-mêmes leur réapparition
         for (auto& ghost : _ghosts) {
             ghost.updateRespawn(deltaTime);
         }
@@ -496,13 +516,9 @@ namespace Arcade {
         _ghostMoveTimer += deltaTime;
         if (_ghostMoveTimer < _ghostMoveSpeed) return; 
         _ghostMoveTimer = 0.0f;
-
-        // 2. Les fantômes se déplacent et Pacman vérifie les collisions
         for (auto& ghost : _ghosts) {
             int prevGhostX = ghost.getX();
             int prevGhostY = ghost.getY(); 
-
-            // LE FANTOME CALCULE SON CHEMIN TOUT SEUL !
             ghost.move(_map, _startX, _startY, _ghosts);
 
             bool isExactHit = (ghost.getX() == _startX && ghost.getY() == _startY);
@@ -529,15 +545,6 @@ namespace Arcade {
     void Pacman::onMouseEvent(const MouseEvent& event) { (void)event; }
     const unsigned char* Pacman::getMusicData() const { return nullptr; }
     unsigned int Pacman::getMusicSize() const { return 0; }
-
-    std::vector<unsigned char> Pacman::loadFile(const std::string& path) {
-        std::ifstream file(path, std::ios::binary);
-        if (!file) {
-            std::cerr << "Attention: Impossible de charger l'image " << path << std::endl;
-            return {};
-        }
-        return std::vector<unsigned char>((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    }
 }
 
 extern "C" {
@@ -550,7 +557,7 @@ extern "C" {
     }
 
     void getPreviewData(const unsigned char** data, unsigned int* size) {
-        *data = assets_pacman_preview_pacman_png;
-        *size = assets_pacman_preview_pacman_png_len;
+        *data = Arcade::PREVIEW_PACMAN_PNG_DATA;
+        *size = Arcade::PREVIEW_PACMAN_PNG_SIZE;
     }
 }

@@ -94,7 +94,6 @@ namespace Arcade {
             std::vector<unsigned char> _pacgumImg;
             std::vector<unsigned char> _superPacgumImg;
             std::vector<unsigned char> _ghostDoor;
-            std::vector<unsigned char> loadFile(const std::string& path);
 
             // ANIMATION CHRONOMETERS
             float _animTimer = 0.0f;
