@@ -228,8 +228,8 @@ void SDL2Display::drawGrid(const std::vector<Cell>& cells, int gridWidth, int gr
                 SDL_Rect rect;
                 rect.x = startX + static_cast<int>(x * cellW);
                 rect.y = startY + static_cast<int>(y * cellH);
-                rect.w = static_cast<int>(cellW);
-                rect.h = static_cast<int>(cellH);
+                rect.w = static_cast<int>((x + 1) * cellW) - static_cast<int>(x * cellW);
+                rect.h = static_cast<int>((y + 1) * cellH) - static_cast<int>(y * cellH);
                 if (cell.imageData != nullptr && cell.imageSize > 0) {
                     SDL_SetRenderDrawColor(_renderer, cell.bgImage.r, cell.bgImage.g, cell.bgImage.b, cell.bgImage.a);
                     SDL_RenderFillRect(_renderer, &rect);

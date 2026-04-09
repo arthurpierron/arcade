@@ -13,13 +13,15 @@ SFML_FLAGS  = -lsfml-graphics -lsfml-window -lsfml-system -lsfml-audio
 NAME        = arcade
 LIB_DIR     = ./lib
 
-all: core graphicals
+all: core graphicals games
 
 core:
 	$(CXX) $(CXXFLAGS) src/main.cpp src/core/Core.cpp -o $(NAME) $(LDFLAGS)
 
-games:
-	@echo "Aucun jeu a compiler pour le moment."
+games: arcade_pacman.so
+
+arcade_pacman.so:
+	$(CXX) $(CXXFLAGS) -shared src/games/pacman/pacman.cpp -o $(LIB_DIR)/arcade_pacman.so
 
 graphicals: arcade_ncurses.so arcade_sdl2.so arcade_allegro5.so
 
