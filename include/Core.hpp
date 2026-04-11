@@ -28,10 +28,10 @@ namespace Arcade {
         std::unique_ptr<DLLoader<IDisplayModule>> _displayLoader;
         IDisplayModule* _display;
 
-        void displayMenu();
+        void displayMenu(float mouseX, float mouseY);
         std::string cleanLibName(const std::string& name) const;
-        void displayGamesColumn();
-        void displayGraphicsColumn();
+        void displayGamesColumn(float mouseX, float mouseY);
+        void displayGraphicsColumn(float mouseX, float mouseY);
         void displayPreviewColumn();
 
         void findAvailableLibraries();

@@ -90,7 +90,7 @@ namespace Arcade {
         return cleanName;
     }
 
-    void Core::displayGamesColumn() {
+    void Core::displayGamesColumn(float mouseX, float mouseY) {
         float gamesX1 = 0.05f, gamesX2 = 0.30f, gamesCenterX = 0.175f;
         _display->drawText("GAMES", gamesCenterX, 0.22f, _isSelectingGame ? Colors::Yellow : Colors::Gray, nullptr, 1.5f);
         
@@ -100,24 +100,20 @@ namespace Arcade {
             float yPos1 = yStart + i * (itemHeight + gap);
             float yPos2 = yPos1 + itemHeight;
             float yCenter = yPos1 + (itemHeight / 2.0f);
-            std::string cleanName = _gameLibs[i].cleanName;
-
-            if (i == _selectedGameIndex) {
-                if (_isSelectingGame) {
-                    _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, Colors::White);
-                    _display->drawText("> " + cleanName, gamesCenterX, yCenter, Colors::Black, nullptr, 1.2f);
-                } else {
-                    _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, {80, 80, 80, 255});
-                    _display->drawText(cleanName, gamesCenterX, yCenter, Colors::Yellow, nullptr, 1.0f);
-                }
+            
+            bool isHovered = (mouseX >= gamesX1 && mouseX <= gamesX2 && mouseY >= yPos1 && mouseY <= yPos2);
+            bool isSelected = (i == _selectedGameIndex);
+            if (isHovered || (isSelected && _isSelectingGame)) {
+                _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, Colors::White);
+                _display->drawText("> " + _gameLibs[i].cleanName, gamesCenterX, yCenter, Colors::Black, nullptr, 1.2f);
             } else {
                 _display->drawRect(gamesX1, yPos1, gamesX2, yPos2, Colors::DarkGray);
-                _display->drawText(cleanName, gamesCenterX, yCenter, Colors::White, nullptr, 1.0f);
+                _display->drawText(_gameLibs[i].cleanName, gamesCenterX, yCenter, Colors::White, nullptr, 1.0f);
             }
         }
     }
 
-    void Core::displayGraphicsColumn() {
+    void Core::displayGraphicsColumn(float mouseX, float mouseY) {
         float libsX1 = 0.34f, libsX2 = 0.59f, libsCenterX = 0.465f;
         _display->drawText("GRAPHICS", libsCenterX, 0.22f, !_isSelectingGame ? Colors::Yellow : Colors::Gray, nullptr, 1.5f);
 
@@ -127,19 +123,15 @@ namespace Arcade {
             float yPos1 = yStart + i * (itemHeight + gap);
             float yPos2 = yPos1 + itemHeight;
             float yCenter = yPos1 + (itemHeight / 2.0f);
-            std::string cleanName = cleanLibName(_graphicalLibs[i]);
 
-            if (i == _selectedGraphicIndex) {
-                if (!_isSelectingGame) {
-                    _display->drawRect(libsX1, yPos1, libsX2, yPos2, Colors::White);
-                    _display->drawText("> " + cleanName, libsCenterX, yCenter, Colors::Black, nullptr, 1.2f);
-                } else {
-                    _display->drawRect(libsX1, yPos1, libsX2, yPos2, {80, 80, 80, 255});
-                    _display->drawText(cleanName, libsCenterX, yCenter, Colors::Yellow, nullptr, 1.0f);
-                }
+            bool isHovered = (mouseX >= libsX1 && mouseX <= libsX2 && mouseY >= yPos1 && mouseY <= yPos2);
+            bool isSelected = (i == _selectedGraphicIndex);
+            if (isHovered || (isSelected && !_isSelectingGame)) {
+                _display->drawRect(libsX1, yPos1, libsX2, yPos2, Colors::White);
+                _display->drawText("> " + cleanLibName(_graphicalLibs[i]), libsCenterX, yCenter, Colors::Black, nullptr, 1.2f);
             } else {
                 _display->drawRect(libsX1, yPos1, libsX2, yPos2, Colors::DarkGray);
-                _display->drawText(cleanName, libsCenterX, yCenter, Colors::White, nullptr, 1.0f);
+                _display->drawText(cleanLibName(_graphicalLibs[i]), libsCenterX, yCenter, Colors::White, nullptr, 1.0f);
             }
         }
     }
@@ -170,13 +162,13 @@ namespace Arcade {
         _display->drawText(scoreStr, rightCenterX, 0.8f, Colors::White, nullptr, 1.5f);
     }
 
-    void Core::displayMenu() {
+    void Core::displayMenu(float mouseX, float mouseY) {
         _display->drawRect(0.0f, 0.0f, 1.0f, 1.0f, {15, 10, 25, 255});
         _display->drawText("ARCADE SELECTION", 0.5f, 0.08f, Colors::Cyan, nullptr, 2.0f);
         _display->drawText("PLAYER: " + _playerName + "_", 0.5f, 0.15f, Colors::White, nullptr, 1.2f);
 
-        displayGamesColumn();
-        displayGraphicsColumn();
+        displayGamesColumn(mouseX, mouseY);
+        displayGraphicsColumn(mouseX, mouseY);
         displayPreviewColumn();
 
         _display->drawText("LEFT/RIGHT: Switch List | UP/DOWN: Select | ENTER: Play", 0.5f, 0.95f, Colors::Gray);
@@ -188,6 +180,8 @@ namespace Arcade {
         _playerName = "";
         _selectedGameIndex = 0;
         _selectedGraphicIndex = 0;
+        float mouseX = -1.0f;
+        float mouseY = -1.0f;
         _isSelectingGame = true; 
         _isPlaying = false;
         _lastTime = std::chrono::steady_clock::now();
@@ -244,6 +238,8 @@ namespace Arcade {
 
                 auto mouseEvents = _display->getMouseEvents();
                 for (const auto& event : mouseEvents) {
+                    mouseX = event.relativeX;
+                    mouseY = event.relativeY;
                     if (event.button == Key::MOUSE_LEFT) {
                         float mx = event.relativeX;
                         float my = event.relativeY;
@@ -281,7 +277,7 @@ namespace Arcade {
                 }
 
                 _display->clear();
-                displayMenu();
+                displayMenu(mouseX, mouseY);
                 _display->display();
 
             } else {
