@@ -26,6 +26,7 @@ Step 2.1: Inherit from IDisplayModule
 Create a class (e.g., MyCustomDisplay) that publicly inherits from Arcade::IDisplayModule.
 
 You must implement the following pure virtual methods:
+
 ```
 namespace Arcade {
     class MyCustomDisplay : public IDisplayModule {
@@ -51,11 +52,14 @@ namespace Arcade {
         std::vector<MouseEvent> getMouseEvents() override;
         std::string getTextInput() override;
     };
-}```
+}
+
+```
 
 Step 2.2: Implement the Entry Points
 
 At the end of your .cpp file, you must provide the C-linkage functions that the Core expects in order to load your library:
+
 ```
 extern "C" {
     // Returns a pointer to a newly allocated instance of your display class
@@ -68,6 +72,7 @@ extern "C" {
         delete display;
     }
 }
+
 ```
 3. Creating a Game Library (Game Module)
 
@@ -76,6 +81,7 @@ Step 3.1: Inherit from IGameModule
 
 Create a class (e.g., MyCustomGame) that publicly inherits from Arcade::IGameModule.
 You must implement these methods:
+
 ```
 namespace Arcade {
     class MyCustomGame : public IGameModule {
@@ -100,10 +106,13 @@ namespace Arcade {
         unsigned int getMusicSize() const override;
     };
 }
+
 ```
+
 Step 3.2: The render Method
 
 Games are completely display-agnostic. In your render method, you receive a reference to the IDisplayModule. You must build a std::vector<Arcade::Cell> grid and send it to the display:
+
 ```
 void MyCustomGame::render(Arcade::IDisplayModule& display) {
     std::vector<Arcade::Cell> grid;
@@ -112,13 +121,16 @@ void MyCustomGame::render(Arcade::IDisplayModule& display) {
     // Cell struct contains: character (for ncurses), colors, and optional image data
     
     display.drawGrid(grid, _width, _height, 0.1f, 0.1f, 0.9f, 0.9f, -1, -1, Arcade::Colors::Black);
-}```
+}
+
+```
 
 Step 3.3: Embed your assets & Implement Entry Points
 
 To maintain portability, this Arcade system embeds assets directly into the .so file. Generate C-arrays of your images using xxd (or your CMake pipeline) and pass them via the Cell::imageData pointer.
 
 At the end of your game's .cpp file, implement the C entry points:
+
 ```
 extern "C" {
     // Create game instance
@@ -138,6 +150,7 @@ extern "C" {
         *size = Arcade::PREVIEW_IMAGE_SIZE;
     }
 }
+
 ```
 4. Compilation and Integration
 
