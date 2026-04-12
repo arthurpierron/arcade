@@ -314,6 +314,18 @@ namespace Arcade {
                             break; 
                         }
                     }
+                    else if (key == Key::R) {
+                        if (!_gameLibs.empty()) {
+                            _game->close();
+                            _gameLoader->destroyInstance(_game, "destroyGame");
+                            _game = nullptr;
+                            std::string gamePath = "./lib/" + _gameLibs[_selectedGameIndex].fileName;
+                            _gameLoader = std::make_unique<DLLoader<IGameModule>>(gamePath);
+                            _game = _gameLoader->getInstance("createGame");
+                            _game->init();
+                            break; 
+                        }
+                    }
                 }
                 if (_isPlaying) {
                     auto mouseEvents = _display->getMouseEvents();
@@ -325,8 +337,7 @@ namespace Arcade {
                     std::string currentLib = cleanLibName(_graphicalLibs[_selectedGraphicIndex]);
                     std::string currentGame = _gameLibs[_selectedGameIndex].cleanName;
                     
-                    _display->drawText("Lib: " + currentLib + " [N]  |  Game: " + currentGame + " [G]", 
-                                       0.5f, 0.98f, Colors::Yellow, nullptr, 1.0f);
+                    _display->drawText("Lib: " + currentLib + " [N] | Game: " + currentGame + " [G] | Restart [R]", 0.5f, 0.98f, Colors::Yellow, nullptr, 1.0f);
                     _display->display();
                     if (_game->isGameOver()) {
                         int finalScore = _game->getScore();
