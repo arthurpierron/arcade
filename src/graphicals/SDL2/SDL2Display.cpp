@@ -351,6 +351,8 @@ Key SDL2Display::mapSdlKeyToArcade(SDL_Keycode keycode) {
             return Key::BACKSPACE;
         case SDLK_TAB:
             return Key::TAB;
+        case SDLK_n:
+            return Key::N;
         default:
             return Key::NONE;
     }

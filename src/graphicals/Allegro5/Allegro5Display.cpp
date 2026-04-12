@@ -91,7 +91,7 @@ void Allegro5Display::close() {
             al_destroy_display(_display);
             _display = nullptr;
         }
-        
+        al_uninstall_system();
         _isOpen = false;
     }
 }

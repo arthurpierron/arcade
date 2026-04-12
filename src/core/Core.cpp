@@ -289,6 +289,18 @@ namespace Arcade {
                         _gameLoader.reset();
                         _isPlaying = false;
                     }
+                    else if (key == Key::N) {
+                        if (!_graphicalLibs.empty()) {
+                            _display->close();
+                            _displayLoader->destroyInstance(_display, "destroyDisplay");
+                            _display = nullptr;
+
+                            _selectedGraphicIndex = (_selectedGraphicIndex + 1) % _graphicalLibs.size();
+                            std::string graphicPath = "./lib/" + _graphicalLibs[_selectedGraphicIndex];
+                            loadDisplayLib(graphicPath);
+                            break; 
+                        }
+                    }
                 }
                 if (_isPlaying) {
                     auto mouseEvents = _display->getMouseEvents();
@@ -297,6 +309,8 @@ namespace Arcade {
                     _game->update(deltaTime, keys);
                     _display->clear();
                     _game->render(*_display);
+                    std::string currentLib = _graphicalLibs[_selectedGraphicIndex];
+                    _display->drawText("Display: " + currentLib + " | Press 'N' to switch", 0.5f, 0.98f, Colors::White, nullptr, 1.0f);
                     _display->display();
                     if (_game->isGameOver()) {
                         int finalScore = _game->getScore();
