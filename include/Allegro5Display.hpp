@@ -71,8 +71,6 @@ private:
     ALLEGRO_FONT* _font;
     
     ALLEGRO_AUDIO_STREAM* _currentMusic;
-    ALLEGRO_VOICE* _voice;
-    ALLEGRO_MIXER* _mixer;
     std::vector<ALLEGRO_SAMPLE*> _soundChunks;
 
     std::string _inputBuffer;

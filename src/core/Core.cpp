@@ -45,7 +45,7 @@ namespace Arcade {
                 std::string fullPath = entry.path().string();
                 std::string fileName = entry.path().filename().string();
 
-                void* handle = dlopen(fullPath.c_str(), RTLD_LAZY | RTLD_LOCAL | RTLD_NODELETE);
+                void* handle = dlopen(fullPath.c_str(), RTLD_LAZY | RTLD_LOCAL);
                 if (handle) {
                     if (dlsym(handle, "createDisplay")) {
                         _graphicalLibs.push_back(fileName);

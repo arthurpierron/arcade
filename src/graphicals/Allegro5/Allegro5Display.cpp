@@ -12,7 +12,7 @@ namespace Arcade {
 
 Allegro5Display::Allegro5Display() : _isOpen(false), _width(1280), _height(720),
     _display(nullptr), _eventQueue(nullptr), _font(nullptr),
-    _currentMusic(nullptr), _voice(nullptr), _mixer(nullptr) {}
+    _currentMusic(nullptr) {}
 
 Allegro5Display::~Allegro5Display() {
     close();
