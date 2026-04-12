@@ -68,3 +68,37 @@ set_target_properties(arcade_allegro5 PROPERTIES PREFIX "")
 set_target_properties(arcade_allegro5 PROPERTIES INSTALL_RPATH "$ORIGIN")
 set_target_properties(arcade_allegro5 PROPERTIES BUILD_WITH_INSTALL_RPATH TRUE)
 target_link_libraries(arcade_allegro5 allegro allegro_image allegro_font allegro_ttf allegro_audio allegro_acodec allegro_primitives allegro_memfile)
+
+set(SNAKE_ASSETS
+    "assets/snake/apple.png"
+    "assets/snake/head.png"
+    "assets/snake/body.png"
+    "assets/snake/preview_snake.png"
+    "assets/snake/wall.png"
+    "assets/snake/ground.png"
+)
+
+set(SNAKE_GEN_SRCS "")
+
+foreach(ASSET IN LISTS SNAKE_ASSETS)
+    get_filename_component(FILENAME ${ASSET} NAME)
+    string(REGEX REPLACE "[^a-zA-Z0-9]" "_" SYM_NAME "${FILENAME}")
+    string(TOUPPER "${SYM_NAME}" SYM_NAME)
+
+    set(GEN_FILE "${CMAKE_CURRENT_SOURCE_DIR}/${ASSET}.gen.cpp")
+
+    execute_process(
+        COMMAND xxd -i ${ASSET}
+        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+        OUTPUT_VARIABLE XXD_OUT
+    )
+
+    string(REGEX REPLACE "unsigned char [a-zA-Z0-9_]+\\[\\]" "extern const unsigned char ${SYM_NAME}_DATA[]" XXD_OUT "${XXD_OUT}")
+    string(REGEX REPLACE "unsigned int [a-zA-Z0-9_]+_len" "extern const unsigned int ${SYM_NAME}_SIZE" XXD_OUT "${XXD_OUT}")
+
+    file(WRITE ${GEN_FILE} "namespace Arcade {\n${XXD_OUT}\n}\n")
+    list(APPEND SNAKE_GEN_SRCS ${GEN_FILE})
+endforeach()
+
+add_library(arcade_snake SHARED src/games/snake/snake.cpp ${SNAKE_GEN_SRCS})
+set_target_properties(arcade_snake PROPERTIES PREFIX "")

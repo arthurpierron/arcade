@@ -18,7 +18,7 @@ class DLLoader {
 
     public:
         DLLoader(const std::string& filepath) {
-            handle = dlopen(filepath.c_str(), RTLD_LAZY);
+            handle = dlopen(filepath.c_str(), RTLD_LAZY | RTLD_LOCAL |  RTLD_NODELETE);
             if (!handle) {
                 throw std::runtime_error(dlerror());
             }

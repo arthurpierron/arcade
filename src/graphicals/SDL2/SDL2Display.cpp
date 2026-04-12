@@ -11,7 +11,11 @@
 namespace Arcade {
 
 SDL2Display::SDL2Display() : _isOpen(false), _width(1280), _height(720),
-                             _window(nullptr), _renderer(nullptr), _font(nullptr) {}
+                             _window(nullptr), _renderer(nullptr), _font(nullptr),
+                             _currentMusic(nullptr), 
+                             _lastGridStartX(0.0f), _lastGridStartY(0.0f), 
+                             _lastGridCellW(0.0f), _lastGridCellH(0.0f),
+                             _lastGridCols(0), _lastGridRows(0) {}
 
 SDL2Display::~SDL2Display() {
     close();
@@ -47,22 +51,29 @@ void SDL2Display::init(const std::string& title) {
 void SDL2Display::close() {
     if (_isOpen) {
         SDL_StopTextInput();
-        if (_font)
+        Mix_HaltMusic();
+        Mix_HaltChannel(-1);
+        clearImageCache();
+        
+        if (_font) {
             TTF_CloseFont(_font);
-        if (_renderer)
+            _font = nullptr;
+        }
+        if (_renderer) {
             SDL_DestroyRenderer(_renderer);
-        if (_window)
+            _renderer = nullptr;
+        }
+        if (_window) {
             SDL_DestroyWindow(_window);
+            _window = nullptr;
+        }
         if (_currentMusic) {
             Mix_FreeMusic(_currentMusic);
             _currentMusic = nullptr;
         }
-        for (auto chunk : _soundChunks)
-            Mix_FreeChunk(chunk);
-        _soundChunks.clear();
         Mix_CloseAudio();
+        Mix_Quit();
         TTF_Quit();
-        clearImageCache();
         IMG_Quit();
         SDL_Quit();
         _isOpen = false;
